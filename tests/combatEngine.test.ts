@@ -127,6 +127,28 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
   });
 
 
+  it('executes authored running and get-up attacks with their own frame data', () => {
+    const { engine } = createHarness();
+    const fighter = getFighterById('akira');
+    const opponent = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
+    engine.startMatch(fighter, opponent, 'training', 128, 2, 99);
+    const actor = engine.actors![0];
+    actor.x = -1;
+    engine.actors![1].x = 1;
+
+    advanceFrames(engine, 1, emptyInput({ moveX: 1, right: true, light: true, justLight: true }));
+    expect(actor.activeMove).toBe('runAttack');
+    expect(actor.authoredActionMove).toEqual(fighter.runAttacks![0]);
+    advanceFrames(engine, fighter.runAttacks![0].startup + fighter.runAttacks![0].active + fighter.runAttacks![0].recovery + 2);
+
+    actor.state = 'getup';
+    actor.stateFrames = 0;
+    actor.activeMove = null;
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
+    expect(actor.activeMove).toBe('groundAttack');
+    expect(actor.authoredActionMove).toEqual(fighter.groundAttacks![1]);
+  });
+
   it('executes each authored special command with its matching frame-data variant', () => {
     const { engine } = createHarness();
     const fighter = getFighterById('akira');
