@@ -45,6 +45,7 @@ describe('RosterCombatRuntime', () => {
     expect(runtime.getSnapshot().transformed).toBe(true);
     for (let frame = 0; frame < fighter.transformation!.durationFrames; frame += 1) runtime.advanceFrame();
     expect(runtime.getSnapshot().transformed).toBe(false);
+    runtime.gainResource(100);
     expect(runtime.activateTransformation()).toBe(true);
   });
 
