@@ -54,7 +54,8 @@ describe('ComboSystem — normalized character commands', () => {
     for (const special of specials) {
       const system = new ComboSystem();
       let resolution = system.update([special], frame(), 1, 100, 100);
-      for (const token of special.sequence) {
+      for (let step = 0; step < special.sequence.length; step += 1) {
+        const token = special.sequence[step];
         const parts = token.split('+');
         resolution = system.update([special], frame({
           moveX: parts.includes('forward') ? 1 : parts.includes('back') ? -1 : 0,
@@ -64,6 +65,7 @@ describe('ComboSystem — normalized character commands', () => {
           justGuard: parts.includes('circle'),
           justJump: parts.includes('cross'),
         }), 1, 100, 100);
+        if (step < special.sequence.length - 1) expect(resolution.pending).toBe(true);
       }
       expect(resolution.action).toBe('special');
       expect(resolution.combo?.specialVariant).toBe(special.specialVariant);
