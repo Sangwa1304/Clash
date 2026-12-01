@@ -118,7 +118,7 @@ export function adaptFighterDefinition(
       defenseMult: Math.max(0.8, 1 - (transformed.statModifiers.defense ?? 0) * 0.02),
       auraColorHex: secondary,
       accentColor: definition.visualIdentity.palette[1] ?? template.palette.accent,
-    } : undefined,
+    } : template.transformation,
     moves: {
       ...template.moves,
       light: frameMove(light, template.moves.light),
