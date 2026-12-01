@@ -470,7 +470,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
 
   it('treats heat as a rising resource, blocks specials during overheat, and cools down', () => {
     const { engine } = createHarness();
-    const shinra = getFighterById('shinra');
+    const shinra = { ...getFighterById('shinra'), commandProfile: undefined };
     const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     engine.startMatch(shinra, opponent, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
@@ -484,6 +484,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
 
     actor.energy = 35;
     actor.overheatFrames = 0;
+    actor.bufferedInput = null;
     advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
     expect(actor.activeMove).toBe('heavy');
     expect(actor.energy).toBeGreaterThan(35);
@@ -496,7 +497,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
 
   it('builds and spends marks to discount a fighter special', () => {
     const { engine } = createHarness();
-    const kuro = getFighterById('kuro');
+    const kuro = { ...getFighterById('kuro'), commandProfile: undefined };
     const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     engine.startMatch(kuro, opponent, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
@@ -514,7 +515,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
 
   it('spends stamina on attacks and restores it while neutral', () => {
     const { engine } = createHarness();
-    const takeshi = getFighterById('takeshi');
+    const takeshi = { ...getFighterById('takeshi'), commandProfile: undefined };
     const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     engine.startMatch(takeshi, opponent, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
@@ -534,7 +535,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
   it('builds rage when a fighter takes damage', () => {
     const { engine } = createHarness();
     const attacker = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
-    const gohan = getFighterById('gohan');
+    const gohan = { ...getFighterById('gohan'), commandProfile: undefined };
     engine.startMatch(attacker, gohan, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
     const defender = engine.actors![1];
@@ -551,7 +552,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
 
   it('advances the solar resource over time and reports stack thresholds in the HUD snapshot', () => {
     const { engine, events } = createHarness();
-    const escanor = getFighterById('escanor');
+    const escanor = { ...getFighterById('escanor'), commandProfile: undefined };
     const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     engine.startMatch(escanor, opponent, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
