@@ -238,6 +238,15 @@ export interface FighterCommandProfile {
   combos: FighterComboDefinition[];
 }
 
+export interface FighterDefenseProfile {
+  guardReduction: number;
+  dodge: string;
+  parry: string;
+  antiAir: string;
+  throwEscape: string;
+  weakness: string;
+}
+
 export interface FighterResourceProfile {
   name: string;
   max: number;
@@ -272,6 +281,7 @@ export interface FighterConfig {
   specialVariants?: MoveFrameData[];
   specialCosts?: number[];
   resourceProfile?: FighterResourceProfile;
+  defenseProfile?: FighterDefenseProfile;
   ultimateName: string;
   ultimateDesc: string;
   weaponType: WeaponType;
