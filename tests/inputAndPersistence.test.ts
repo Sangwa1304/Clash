@@ -5,6 +5,7 @@ import { InputManager } from '../src/controls/InputManager';
 import { DEFAULT_SETTINGS, SAVE_STORAGE_KEY, SaveSystem } from '../src/core/SaveSystem';
 import { VFXSystem } from '../src/effects/VFXSystem';
 import { GameModesManager } from '../src/tournament/GameModes';
+import { getFighterCount } from '../src/characters/roster';
 
 function installMemoryStorage(): void {
   const store = new Map<string, string>();
@@ -297,9 +298,13 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     const modes1 = new GameModesManager(save1);
 
     const bracket = modes1.buildTournamentBracket('kaito');
-    expect(bracket.length).toBe(6);
-    expect(modes1.tournamentBracket?.rounds[0]).toHaveLength(32);
-    expect(modes1.tournamentBracket?.rounds[0].filter((slot) => slot.p1Id === slot.p2Id && slot.winnerId === slot.p1Id)).toHaveLength(20);
+    const rosterCount = getFighterCount();
+    const expectedRounds = Math.ceil(Math.log2(rosterCount));
+    const expectedFirstRoundSlots = 2 ** (expectedRounds - 1);
+    const expectedFirstRoundMatches = Math.max(1, rosterCount - expectedFirstRoundSlots);
+    expect(bracket.length).toBe(expectedRounds);
+    expect(modes1.tournamentBracket?.rounds[0]).toHaveLength(expectedFirstRoundSlots);
+    expect(modes1.tournamentBracket?.rounds[0].filter((slot) => slot.p1Id === slot.p2Id && slot.winnerId === slot.p1Id)).toHaveLength(rosterCount - expectedFirstRoundMatches * 2);
     expect(modes1.tournamentActiveFighter).toBe('kaito');
 
     // Win match 0
@@ -313,21 +318,18 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
 
     expect(modes2.tournamentActiveFighter).toBe('kaito');
     expect(modes2.tournamentIndex).toBe(1);
-    expect(modes2.tournamentRoster.length).toBe(6);
+    expect(modes2.tournamentRoster.length).toBe(expectedRounds);
     expect(save2.isFighterUnlocked(res1.unlocked!)).toBe(true);
 
-    // Finish remaining 5 player matches through the 44-fighter bracket.
-    modes2.advanceTournamentWin();
-    modes2.advanceTournamentWin();
-    modes2.advanceTournamentWin();
-    modes2.advanceTournamentWin();
+    // Finish every remaining player round; the bracket scales with the live roster size.
+    while (modes2.tournamentIndex < expectedRounds - 1) modes2.advanceTournamentWin();
     const finalRes = modes2.advanceTournamentWin();
     expect(finalRes.completed).toBe(true);
     expect(save2.getData().tournamentWins).toBe(1);
     expect(save2.getData().tournamentActiveFighter).toBeNull();
   });
 
-  it('tracks Survival best streak and unlocks all 44 roster fighters cleanly', () => {
+  it('tracks Survival best streak and unlocks the complete roster cleanly', () => {
     const save = new SaveSystem();
     const modes = new GameModesManager(save);
 
@@ -337,7 +339,7 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     expect(save.getData().survivalBestStreak).toBe(1);
 
     save.unlockAllFighters();
-    expect(save.getData().unlockedFighters.length).toBe(44);
+    expect(save.getData().unlockedFighters.length).toBe(getFighterCount());
   });
 });
 
