@@ -6,6 +6,7 @@ import { QualityManager } from '../core/QualityManager';
 import { SaveSystem } from '../core/SaveSystem';
 import {
   AIDifficulty,
+  FighterConfig,
   FighterId,
   FighterRuntimeSnapshot,
   GamepadBindings,
