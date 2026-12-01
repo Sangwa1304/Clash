@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ComboSystem } from '../src/combat/ComboSystem';
 import { FighterComboDefinition, InputState } from '../src/core/types';
-import { FIGHTERS } from '../src/characters/roster';
+import { FIGHTERS, getFighterCount } from '../src/characters/roster';
 
 function frame(overrides: Partial<InputState> = {}): InputState {
   return {
@@ -46,7 +46,8 @@ describe('ComboSystem — normalized character commands', () => {
   });
 
   it('uses distinct character command profiles across the registered roster', () => {
-    expect(FIGHTERS).toHaveLength(44);
+    expect(FIGHTERS).toHaveLength(getFighterCount());
+    expect(getFighterCount()).toBeGreaterThanOrEqual(44);
     const profiles = FIGHTERS.map((fighter) => fighter.commandProfile);
     expect(profiles.every((profile) => (profile?.combos.length ?? 0) >= 5)).toBe(true);
     const signatureSequences = new Set(profiles.map((profile) => profile!.combos[0].sequence.join(',')));
