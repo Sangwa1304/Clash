@@ -303,6 +303,9 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     const expectedFirstRoundSlots = 2 ** (expectedRounds - 1);
     const expectedFirstRoundMatches = Math.max(1, rosterCount - expectedFirstRoundSlots);
     expect(bracket.length).toBe(expectedRounds);
+    expect(bracket[0].roundName).toBe('Tour préliminaire');
+    expect(bracket[1].roundName).toBe('32èmes de finale');
+    expect(bracket.at(-1)?.roundName).toBe('Grande Finale');
     expect(modes1.tournamentBracket?.rounds[0]).toHaveLength(expectedFirstRoundSlots);
     expect(modes1.tournamentBracket?.rounds[0].filter((slot) => slot.p1Id === slot.p2Id && slot.winnerId === slot.p1Id)).toHaveLength(rosterCount - expectedFirstRoundMatches * 2);
     expect(modes1.tournamentActiveFighter).toBe('kaito');
