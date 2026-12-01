@@ -465,4 +465,103 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     advanceFrames(engine, attacker.config.moves.heavy.startup + attacker.config.moves.heavy.active + 2);
     expect(damageEvents.some((event) => event.label === 'ANTI-AÉRIEN !')).toBe(true);
   });
+
+
+  it('treats heat as a rising resource, blocks specials during overheat, and cools down', () => {
+    const { engine } = createHarness();
+    const shinra = getFighterById('shinra');
+    const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    engine.startMatch(shinra, opponent, 'quick', 128, 2, 99);
+    advanceFrames(engine, 95);
+    const actor = engine.actors![0];
+
+    expect(actor.config.resourceProfile?.kind).toBe('heat');
+    actor.energy = 90;
+    actor.overheatFrames = 20;
+    advanceFrames(engine, 1, emptyInput({ special: true, justSpecial: true }));
+    expect(actor.activeMove).toBeNull();
+
+    actor.energy = 35;
+    actor.overheatFrames = 0;
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
+    expect(actor.activeMove).toBe('heavy');
+    expect(actor.energy).toBeGreaterThan(35);
+    actor.activeMove = null;
+    actor.state = 'idle';
+    const hotValue = actor.energy;
+    advanceFrames(engine, 60);
+    expect(actor.energy).toBeLessThan(hotValue);
+  });
+
+  it('builds and spends marks to discount a fighter special', () => {
+    const { engine } = createHarness();
+    const kuro = getFighterById('kuro');
+    const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    engine.startMatch(kuro, opponent, 'quick', 128, 2, 99);
+    advanceFrames(engine, 95);
+    const actor = engine.actors![0];
+    actor.energy = 100;
+    actor.resourceStacks = 3;
+    const expectedCost = Math.max(8, kuro.specialCosts![0] - 6);
+
+    advanceFrames(engine, 1, emptyInput({ special: true, justSpecial: true }));
+    expect(actor.activeMove).toBe('special');
+    expect(actor.resourceStacks).toBe(2);
+    expect(100 - actor.energy).toBeLessThan(expectedCost);
+    expect(100 - actor.energy).toBeGreaterThan(expectedCost - 1);
+  });
+
+  it('spends stamina on attacks and restores it while neutral', () => {
+    const { engine } = createHarness();
+    const takeshi = getFighterById('takeshi');
+    const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    engine.startMatch(takeshi, opponent, 'quick', 128, 2, 99);
+    advanceFrames(engine, 95);
+    const actor = engine.actors![0];
+    expect(actor.config.resourceProfile?.kind).toBe('stamina');
+    actor.energy = 70;
+
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
+    expect(actor.energy).toBeLessThan(70);
+    actor.activeMove = null;
+    actor.state = 'idle';
+    actor.energy = 40;
+    advanceFrames(engine, 60);
+    expect(actor.energy).toBeGreaterThan(40);
+  });
+
+  it('builds rage when a fighter takes damage', () => {
+    const { engine } = createHarness();
+    const attacker = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    const gohan = getFighterById('gohan');
+    engine.startMatch(attacker, gohan, 'quick', 128, 2, 99);
+    advanceFrames(engine, 95);
+    const defender = engine.actors![1];
+    engine.actors![0].x = -0.55;
+    defender.x = 0.55;
+    const initialResource = defender.energy;
+
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
+    advanceFrames(engine, engine.actors![0].config.moves.heavy.startup + engine.actors![0].config.moves.heavy.active + 2);
+    expect(defender.hp).toBeLessThan(gohan.maxHp);
+    expect(defender.energy).toBeGreaterThan(initialResource);
+    expect(defender.resourceStacks).toBe(1);
+  });
+
+  it('advances the solar resource over time and reports stack thresholds in the HUD snapshot', () => {
+    const { engine, events } = createHarness();
+    const escanor = getFighterById('escanor');
+    const opponent = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    engine.startMatch(escanor, opponent, 'quick', 128, 2, 99);
+    advanceFrames(engine, 95);
+    const actor = engine.actors![0];
+    actor.energy = 20;
+    advanceFrames(engine, 60);
+
+    expect(actor.energy).toBeGreaterThan(20);
+    const hudUpdate = (events.onHudUpdate as ReturnType<typeof vi.fn>).mock.calls.at(-1);
+    expect(hudUpdate?.[0].resourceKind).toBe('solar');
+    expect(hudUpdate?.[0].resourceMax).toBe(100);
+    expect(hudUpdate?.[0].resourceStacks).toBeGreaterThanOrEqual(0);
+  });
 });
