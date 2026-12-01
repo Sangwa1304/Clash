@@ -1748,12 +1748,27 @@ export class UIManager {
     this.hudRefs.p2Hp.style.width = `${p2Pct}%`;
     this.hudRefs.p2Trail.style.width = `${this.p2TrailHp}%`;
 
-    this.hudRefs.p1Energy.style.width = `${p1.energy}%`;
-    this.hudRefs.p2Energy.style.width = `${p2.energy}%`;
-    this.hudRefs.p1ResourceLabel.textContent = f1.resourceProfile?.name ?? 'ÉNERGIE';
-    this.hudRefs.p2ResourceLabel.textContent = f2.resourceProfile?.name ?? 'ÉNERGIE';
-    this.hudRefs.p1ResourceLabel.title = f1.resourceProfile?.mechanic ?? 'Jauge d’énergie';
-    this.hudRefs.p2ResourceLabel.title = f2.resourceProfile?.mechanic ?? 'Jauge d’énergie';
+    const updateResourceHud = (
+      bar: HTMLElement,
+      label: HTMLElement,
+      fighter: FighterConfig,
+      runtime: FighterRuntimeSnapshot
+    ) => {
+      const percent = Math.max(0, Math.min(100, (runtime.energy / Math.max(1, runtime.resourceMax)) * 100));
+      bar.style.width = `${percent}%`;
+      for (const kind of ['resonance', 'heat', 'marks', 'charges', 'stamina', 'rage', 'solar', 'concentration']) {
+        bar.classList.toggle(`resource-${kind}`, runtime.resourceKind === kind);
+      }
+      bar.classList.toggle('resource-overheated', runtime.resourceOverheated);
+      const resourceName = fighter.resourceProfile?.name ?? 'ÉNERGIE';
+      const stacks = runtime.resourceStacks > 0 ? ` · ${runtime.resourceStacks}×` : '';
+      label.textContent = `${resourceName}${stacks}`;
+      label.title = runtime.resourceOverheated
+        ? `${fighter.resourceProfile?.mechanic ?? 'Ressource'} — surchauffe : récupération en cours`
+        : fighter.resourceProfile?.mechanic ?? 'Jauge d’énergie';
+    };
+    updateResourceHud(this.hudRefs.p1Energy, this.hudRefs.p1ResourceLabel, f1, p1);
+    updateResourceHud(this.hudRefs.p2Energy, this.hudRefs.p2ResourceLabel, f2, p2);
     this.hudRefs.p1Ult.style.width = `${p1.ult}%`;
     this.hudRefs.p2Ult.style.width = `${p2.ult}%`;
     this.hudRefs.p1Guard.style.width = `${p1.guardGauge}%`;
