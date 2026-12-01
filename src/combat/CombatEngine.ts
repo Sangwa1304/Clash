@@ -75,6 +75,9 @@ export interface FighterActor {
   invulnFrames: number;
   guardFrames: number;
   counterWindowFrames: number;
+  parryFrames: number;
+  dodgeFrames: number;
+  throwEscapeFrames: number;
   crouching: boolean;
   hitFlash: number;
   comboHitsReceived: number;
@@ -328,6 +331,9 @@ export class CombatEngine {
       invulnFrames: 0,
       guardFrames: 0,
       counterWindowFrames: 0,
+      parryFrames: 0,
+      dodgeFrames: 0,
+      throwEscapeFrames: 0,
       crouching: false,
       hitFlash: 0,
       comboHitsReceived: 0,
@@ -368,6 +374,9 @@ export class CombatEngine {
     a.invulnFrames = 0;
     a.guardFrames = 0;
     a.counterWindowFrames = 0;
+    a.parryFrames = 0;
+    a.dodgeFrames = 0;
+    a.throwEscapeFrames = 0;
     a.crouching = false;
     a.hitFlash = 0;
     a.comboHitsReceived = 0;
@@ -622,6 +631,23 @@ export class CombatEngine {
   }
 
   private stepFighter(a: FighterActor, opp: FighterActor, input: InputState): void {
+    // Throw escape: tap Throw during the opponent's throw startup/active frames at close range.
+    if (input.justThrow && opp.activeMove === 'throw') {
+      const incomingThrow = this.getMoveData(opp, 'throw');
+      const inThrowWindow = opp.stateFrames <= incomingThrow.startup + incomingThrow.active;
+      if (inThrowWindow && Math.abs(a.x - opp.x) <= 1.8) {
+        a.throwEscapeFrames = 8;
+        input.justThrow = false;
+        input.throwBtn = false;
+        this.announce('ÉCHAPPÉE DE PROJECTION !', a.config.name, 20);
+      }
+    }
+
+    // A fresh guard press opens a short, independent parry window.
+    if (input.justGuard && a.grounded && !a.guardBroken && !['hit', 'knockback', 'knockdown'].includes(a.state)) {
+      a.parryFrames = 8;
+    }
+
     const resolution = this.comboSystems[a.index].update(
       a.config.commandProfile?.combos ?? [], input, a.facing, a.energy, a.ult
     );
@@ -681,6 +707,9 @@ export class CombatEngine {
     a.stateFrames++;
     if (a.invulnFrames > 0) a.invulnFrames--;
     if (a.counterWindowFrames > 0) a.counterWindowFrames--;
+    if (a.parryFrames > 0) a.parryFrames--;
+    if (a.dodgeFrames > 0) a.dodgeFrames--;
+    if (a.throwEscapeFrames > 0) a.throwEscapeFrames--;
     if (a.hitFlash > 0) a.hitFlash = Math.max(0, a.hitFlash - FIXED_STEP * 6);
     if (a.comboResetTimer > 0) {
       a.comboResetTimer--;
@@ -928,6 +957,13 @@ export class CombatEngine {
       const dir = input.justDashRight ? 1 : -1;
       a.dashTimer = 18;
       a.lastDashDir = dir;
+      // A backward dash is a true evasive dodge with a short invulnerability window.
+      if (dir === -a.facing && a.grounded && !a.guardBroken) {
+        a.dodgeFrames = Math.max(a.dodgeFrames, 8);
+        a.invulnFrames = Math.max(a.invulnFrames, 8);
+        a.vx = dir * a.config.runSpeed * 1.35;
+        this.announce('ESQUIVE !', a.config.name, 12);
+      }
       this.audio.playSfx('dash');
       this.vfx.spawnDustPuff(a.x, a.y, -dir, 5);
     }
@@ -1201,7 +1237,8 @@ export class CombatEngine {
         isFinalHit && (attacker.activeMove === 'heavy' || attacker.activeMove === 'ultimate' || Boolean(move.isLauncher)),
         attacker.activeMove === 'ultimate',
         Boolean(move.isThrow),
-        attacker.config.resourceProfile?.onHit ?? move.energyGain
+        attacker.config.resourceProfile?.onHit ?? move.energyGain,
+        !defender.grounded && (attacker.activeMove === 'heavy' || attacker.activeMove === 'runAttack' || Boolean(move.isLauncher))
       );
 
       if (hitSlot === 0) {
@@ -1297,16 +1334,37 @@ export class CombatEngine {
     launchOrHeavy: boolean,
     isUltimate: boolean,
     isThrow: boolean,
-    attackerResourceGain = 0
+    attackerResourceGain = 0,
+    isAntiAir = false
   ): void {
     if (defender.invulnFrames > 0 || defender.state === 'knockdown') return;
+
+    if (isThrow && defender.throwEscapeFrames > 0) {
+      defender.throwEscapeFrames = 0;
+      attacker.activeMove = null;
+      attacker.authoredActionMove = null;
+      defender.activeMove = null;
+      defender.authoredActionMove = null;
+      defender.counterWindowFrames = 18;
+      attacker.stunFrames = 8;
+      defender.stunFrames = 5;
+      this.setActorState(attacker, 'hit', true);
+      this.setActorState(defender, 'hit', true);
+      this.hitstopFrames = 4;
+      this.gainEnergy(defender, 10);
+      this.audio.playSfx('parry');
+      this.vfx.spawnShockwave(defender.x, defender.y + 1, 0x38bdf8, 1.8);
+      this.events.onDamageNumber(defender.x, defender.y + 2.2, 0, 'PROJECTION ÉCHAPPÉE !');
+      return;
+    }
 
     const pushDir = attacker.x <= defender.x ? 1 : -1;
     const isGuarding = !isThrow && defender.state === 'guard' && defender.facing !== pushDir && !defender.guardBroken;
 
     if (isGuarding) {
-      const isParry = defender.guardFrames <= 8;
+      const isParry = defender.parryFrames > 0;
       if (isParry) {
+        defender.parryFrames = 0;
         defender.counterWindowFrames = 24;
         defender.vx = pushDir * kbX * 0.35;
         defender.stunFrames = 2;
@@ -1361,8 +1419,9 @@ export class CombatEngine {
     const atkMult = attacker.transformed && attacker.config.transformation ? attacker.config.transformation.damageMult : 1;
     const defMult = defender.transformed && defender.config.transformation ? defender.config.transformation.defenseMult : 1;
     const counterMult = isCounterHit ? 1.25 : 1;
+    const antiAirMult = isAntiAir ? 1.2 : 1;
     const scale = Math.max(0.45, 1 - defender.comboHitsReceived * 0.08);
-    const dmg = rawDamage * atkMult * defMult * counterMult * scale;
+    const dmg = rawDamage * atkMult * defMult * counterMult * antiAirMult * scale;
 
     // Hyper-armor check (beaten by Ultimate & Throws)
     const hasArmor = Boolean(defMove?.hasArmor) && !isUltimate && !isThrow;
@@ -1380,6 +1439,8 @@ export class CombatEngine {
 
     const popLabel = isThrow
       ? 'PROJECTION !'
+      : isAntiAir
+      ? 'ANTI-AÉRIEN !'
       : isCounterHit
       ? 'CONTRE !'
       : attacker.comboHitsDealt >= 2
