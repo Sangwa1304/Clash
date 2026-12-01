@@ -97,6 +97,8 @@ export function adaptFighterDefinition(
     techniqueRating: Math.max(1, Math.min(5, Math.round(definition.stats.combo / 2))),
     specialName: special.name,
     specialDesc: `${special.name} — ${definition.resource.mechanic}`,
+    specialNames: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).name),
+    specialVariants: [0, 1, 2, 3].map((index) => frameMove(find(`-sp${index + 1}`), template.moves.special)),
     ultimateName: definition.ultimate.name,
     ultimateDesc: definition.ultimate.condition,
     weaponType: weaponType(definition, template.weaponType),
