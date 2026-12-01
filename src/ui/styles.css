@@ -1703,3 +1703,49 @@ h3,
   border-top: 1px solid var(--border-strong);
   pointer-events: auto;
 }
+
+
+/* Fighter-specific resource HUD: compact state line + mechanic-specific treatment */
+.resource-meter-column {
+  min-width: 0;
+  gap: 3px;
+}
+.resource-detail {
+  display: block;
+  min-height: 10px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.045em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.resource-layout-heat .resource-detail { color: #fb923c; }
+.resource-layout-marks .resource-detail,
+.resource-layout-charges .resource-detail { color: #c4b5fd; }
+.resource-layout-stamina .resource-detail { color: #86efac; }
+.resource-layout-rage .resource-detail { color: #fca5a5; }
+.resource-layout-solar .resource-detail { color: #fde68a; }
+.resource-layout-concentration .resource-detail { color: #7dd3fc; }
+.resource-detail.is-alert { color: #fb7185; animation: resource-alert-pulse 0.8s ease-in-out infinite alternate; }
+.resource-detail.is-primed { color: #fef08a; text-shadow: 0 0 8px rgba(250, 204, 21, 0.55); }
+.resource-layout-heat .meter-box { border-color: rgba(251, 146, 60, 0.45); }
+.resource-layout-marks .meter-box,
+.resource-layout-charges .meter-box { border-style: dashed; }
+.resource-layout-stamina .meter-box { border-radius: 999px; }
+.resource-layout-rage .meter-box { border-width: 2px; }
+.resource-layout-solar .meter-box { box-shadow: 0 0 8px rgba(250, 204, 21, 0.14); }
+.resource-layout-concentration .meter-box { border-radius: 2px; }
+@keyframes resource-alert-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-detail.is-alert { animation: none; }
+}
+@media (max-height: 540px), (max-width: 960px) {
+  .resource-detail { font-size: 7px; min-height: 8px; }
+}
