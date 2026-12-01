@@ -502,6 +502,9 @@ export class CombatEngine {
     if (this.getResourceKind(a) === 'marks' && a.resourceStacks > 0) {
       return Math.max(8, baseCost - a.resourceStacks * 2);
     }
+    if (this.getResourceKind(a) === 'rage' && a.resourceStacks > 0) {
+      return Math.max(8, baseCost - a.resourceStacks * 3);
+    }
     if (this.getResourceKind(a) === 'solar' && a.energy >= (a.config.resourceProfile?.max ?? 100) * 0.9) {
       return Math.max(8, Math.round(baseCost * 0.8));
     }
@@ -530,7 +533,10 @@ export class CombatEngine {
     const regen = (profile?.regenPerSecond ?? 4) / 60;
     if (kind === 'heat') {
       a.energy = Math.max(0, a.energy - regen);
-      if (a.overheatFrames > 0) a.overheatFrames--;
+      if (a.overheatFrames > 0) {
+        a.overheatFrames--;
+        if (a.overheatFrames === 0 && a.energy > (profile?.overheatRelease ?? 40)) a.overheatFrames = 1;
+      }
       if (a.energy <= (profile?.overheatRelease ?? 40)) a.overheatFrames = 0;
       else if (a.overheatFrames === 0 && a.energy >= (profile?.overheatAt ?? 90)) a.overheatFrames = 120;
       return;
@@ -1152,6 +1158,7 @@ export class CombatEngine {
     if (moveKey === 'special') {
       this.spendResource(a, this.getSpecialCost(a));
       if (this.getResourceKind(a) === 'marks' && a.resourceStacks > 0) a.resourceStacks--;
+      if (this.getResourceKind(a) === 'rage' && a.resourceStacks > 0) a.resourceStacks = 0;
       this.audio.playSfx('charge');
       this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.palette.hexPrimary, 1.8);
     } else if (moveKey === 'ultimate') {
