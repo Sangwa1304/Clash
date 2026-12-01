@@ -54,7 +54,8 @@ describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
       expect(playable.moves.light.startup).toBeGreaterThan(0);
       expect(playable.moves.heavy.damage).toBeGreaterThan(0);
       expect(playable.moves.special.damage).toBeGreaterThan(0);
-      expect(playable.moves.ultimate.damage).toBeGreaterThan(0);
+      expect(playable.moves.ultimate.damage).toBeGreaterThan(20);
+      expect(playable.defenseProfile?.guardReduction).toBe(authored.defense.guardReduction);
       expect(playable.specialVariants).toHaveLength(4);
       expect(playable.specialCosts).toHaveLength(4);
       expect(playable.resourceProfile?.name).toBe(authored.resource.name);
