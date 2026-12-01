@@ -30,3 +30,18 @@ The move slots are ordered: 3 grounded lights, 3 grounded heavies, 2 aerials, 2 
 
 ## Validation
 Run `npm ci`, `npm run lint`, `npm test`, and `npm run build` in CI. A GitHub connector commit does not execute the repository's local toolchain, so CI must be checked before treating this branch as production-ready.
+
+
+## Runtime state layer
+
+`src/characters/RosterCombatRuntime.ts` provides a deterministic, renderer-independent
+60 Hz state layer for the expanded roster. It enforces move existence, resource costs,
+single-move occupancy, per-move cooldowns, passive resource regeneration, hit/guard
+resource gains, and timed transformation expiry. It is covered by
+`RosterCombatRuntime.test.ts`.
+
+This is an integration seam, not yet a replacement for the legacy `CombatEngine`
+actor state. The existing engine still owns collision, hit resolution, animation,
+round flow and HUD. Wiring this runtime into actor creation and hit-confirm callbacks
+is a separate migration step; do not claim the 44 new move definitions are playable
+until that wiring and end-to-end match tests are complete.
