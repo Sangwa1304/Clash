@@ -52,7 +52,7 @@ export class ComboSystem {
       const blocked = energy < energyCost || ultimate < ultCost;
       return { matched: true, action: blocked ? null : combo.action, combo, energyCost, ultCost, blocked };
     }
-    const viable = this.history.some((entry, index) => ordered.some((combo) => {
+    const viable = this.history.some((_entry, index) => ordered.some((combo) => {
       const remaining = this.history.length - index;
       return combo.sequence.length > remaining && combo.sequence.slice(0, remaining).every((step, offset) => step === this.history[index + offset].token);
     }));
