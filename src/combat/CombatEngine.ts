@@ -472,7 +472,7 @@ export class CombatEngine {
   }
 
   private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
-    if ((key === 'runAttack' || key === 'groundAttack') && a.authoredActionMove) return a.authoredActionMove;
+    if (key === 'runAttack' || key === 'groundAttack') return a.authoredActionMove ?? a.config.moves.heavy;
     if (key === 'special' && a.config.specialVariants?.length) {
       return a.config.specialVariants[a.activeSpecialVariant] ?? a.config.specialVariants[0];
     }
