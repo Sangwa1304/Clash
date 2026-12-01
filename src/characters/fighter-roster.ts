@@ -155,6 +155,7 @@ const move = (fighter: Seed, suffix:string, name:string, kind:MoveKind, button:"
  knockback:Number((damage/100).toFixed(2)), cooldown:kind==="zone"?240:undefined
 });
 function makeFighter(s:Seed):FighterDefinition {
+ const n=attackNames[s.id];
  const [hp,power,speed,defense,range,mobility,combo,difficulty]=s.stats;
  const [a,b,c,d]=s.specials;
  const moves:MoveDefinition[]=[
