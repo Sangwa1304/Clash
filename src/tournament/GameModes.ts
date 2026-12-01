@@ -7,7 +7,7 @@ import { STAGES } from '../stages/stages';
 
 export type TournamentMatch = PersistedTournamentMatch;
 export const TOURNAMENT_ROUND_NAMES = [
-  'Tour préliminaire (44)', 'Tour des 32', 'Huitièmes de finale', 'Quarts de finale', 'Demi-finales', 'Grande Finale',
+  'Tour préliminaire', '32èmes de finale', '16èmes de finale', 'Huitièmes de finale', 'Quarts de finale', 'Demi-finales', 'Grande Finale',
 ];
 
 export class GameModesManager {
