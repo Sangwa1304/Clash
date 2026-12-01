@@ -1286,7 +1286,9 @@ export class CombatEngine {
         return;
       }
 
-      const chip = rawDamage * 0.18;
+      const guardReduction = defender.config.defenseProfile?.guardReduction;
+      const chipRatio = guardReduction === undefined ? 0.18 : 1 - THREE.MathUtils.clamp(guardReduction, 0, 100) / 100;
+      const chip = rawDamage * chipRatio;
       defender.hp = Math.max(1, defender.hp - chip);
       defender.guardGauge = Math.max(0, defender.guardGauge - guardDamage);
       defender.vx = pushDir * kbX * 0.7;
