@@ -1,0 +1,7 @@
+{
+  "engine": "Web Audio API procedural synthesizer (/src/audio/AudioEngine.ts)",
+  "movementSfx": ["step", "dash", "jump", "land", "teleport"],
+  "combatSfx": ["light_hit", "heavy_hit", "sword_slash", "block", "parry", "combo", "knockdown"],
+  "powerSfx": ["fire", "lightning", "magic", "charge", "projectile", "explosion", "ultimate"],
+  "uiSfx": ["ui_select", "ui_confirm", "ui_nav", "ui_unlock", "victory", "defeat", "round_start", "ko"]
+}

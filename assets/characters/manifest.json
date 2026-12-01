@@ -1,0 +1,11 @@
+{
+  "spritesheetFormat": "8x9 grid atlas (70 frames per fighter across 19 animation states)",
+  "animations": [
+    "idle", "walk", "run", "jump", "fall", "landing",
+    "crouch", "guard", "light", "heavy", "combo",
+    "special", "ultimate", "hit", "knockback",
+    "knockdown", "getup", "victory", "defeat"
+  ],
+  "generator": "/src/animations/spritesheetGenerator.ts",
+  "fighters": ["kaito", "ryuzen", "akuma", "hikari", "kaze", "yuki", "tekko", "shiori"]
+}

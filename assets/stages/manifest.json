@@ -1,0 +1,10 @@
+{
+  "stages": [
+    { "id": "ninja_temple", "file": "/src/assets/images/arena_ninja_temple_1796082296238.jpg" },
+    { "id": "futuristic_city", "file": "/src/assets/images/arena_futuristic_city_1796082296923.jpg" },
+    { "id": "burning_volcano", "file": "/src/assets/images/arena_burning_volcano_1796082297874.jpg" },
+    { "id": "mystic_forest", "file": "/src/assets/images/arena_mystic_forest_1796082298299.jpg" },
+    { "id": "celestial_arena", "file": "/src/assets/images/arena_celestial_arena_1796082297569.jpg" },
+    { "id": "shadow_palace", "file": "/src/assets/images/arena_shadow_palace_1796082299404.jpg" }
+  ]
+}

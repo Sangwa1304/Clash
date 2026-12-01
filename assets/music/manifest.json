@@ -1,0 +1,12 @@
+{
+  "engine": "Web Audio API procedural sequencer (/src/audio/AudioEngine.ts)",
+  "themes": [
+    "menu",
+    "ninja_temple",
+    "futuristic_city",
+    "burning_volcano",
+    "mystic_forest",
+    "celestial_arena",
+    "shadow_palace"
+  ]
+}

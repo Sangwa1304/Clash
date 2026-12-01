@@ -1,46 +1,63 @@
-# ANIME CLASH
+# ANIME CLASH — Édition Shinobi
 
-Prototype de jeu de combat 2D en vue latérale, réalisé avec Three.js.
+Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **TypeScript**, **Web Audio API** et **Gamepad API**.
 
-## Lancer le prototype
+## Fonctionnalités principales
 
-Ouvrez `index.html` dans un navigateur avec une connexion Internet. Three.js est chargé depuis jsDelivr.
+- **8 combattants originaux dessinés en cel-shading Chibi** :
+  - **KAITO** (Feu · Katana énergétique · Ultime : *Dragon de Flammes*)
+  - **RYUZEN** (Foudre · Dash éclair · Ultime : *Frappe Céleste*)
+  - **AKUMA** (Ténèbres · Téléportation abyssale · Ultime : *Explosion Abyssale*)
+  - **HIKARI** (Lumière · Lance prismatique · Ultime : *Rayon Solaire*)
+  - **KAZE** (Vent · Doubles lames de jade · Ultime : *Tempête de Lames*)
+  - **YUKI** (Glace · Éclats boréaux · Ultime : *Blizzard Éternel*)
+  - **TEKKO** (Métal · Onde sismique · Ultime : *Impact Titanesque*)
+  - **SHIORI** (Illusion · Mirage spectral · Ultime : *Danse des Mille Ombres*)
+- **Spritesheets 2D complètes (19 états d’animation)** générées en grille `8×9` transparente avec ancrage au sol : `idle`, `walk`, `run`, `jump`, `fall`, `landing`, `crouch`, `guard`, `light`, `heavy`, `combo`, `special`, `ultimate`, `hit`, `knockback`, `knockdown`, `getup`, `victory`, `defeat`.
+- **6 arènes illustrées en parallaxe 2D** : Temple des Ninjas, Ville Futuriste, Volcan Ardent, Forêt Mystique, Arène Céleste, Palais des Ombres.
+- **Moteur de combat 60 Hz fixe** : hitboxes/hurtboxes précises, combos, parades parfaites, projectiles, téléportations, ralentissement cinématique sur ultime, screen shake, ondes de choc et gestion des rounds.
+- **5 modes de jeu** : Combat Rapide, Tournoi (déblocages sauvegardés), Histoire (chapitres & dialogues), Entraînement (hitboxes debug & mannequin), Survie.
+- **Audio synthétique Web Audio API** : 27 effets sonores ninja/combat/pouvoirs/UI et 7 thèmes musicaux adaptatifs avec réglages de volume séparés.
+- **Compatibilité multiplateforme** :
+  - **Android Portrait 9:16** : joystick virtuel gauche + boutons multipoint tactiles droite sans défilement accidentel.
+  - **Windows Clavier** : `A`/`D` (déplacement, double-tap pour sprinter), `W` (saut/double saut), `S` (accroupi), `J` (léger/combo), `K` (lourd), `U` (spéciale), `I` (garde/parade), `L` (ultime), `Échap` (pause) — entièrement configurable.
+  - **Sony DualShock 4 / DualSense** : stick analogique + croix directionnelle, Croix (saut), Carré (léger), Triangle (lourd), Rond (spéciale), R2 (ultime), L1 (garde), Options (pause), détection automatique et vibrations haptiques.
 
-Pour lancer un serveur local :
+## Architecture du projet
 
-```bash
-python -m http.server 8000
+```text
+/src
+  /core          Types, sauvegarde LocalStorage, profils qualité Android, chargeur d'assets
+  /characters    Données des 8 combattants, stats, frame data et dialogues Histoire
+  /animations    Générateur de spritesheets Chibi cel-shading (19 animations) et animateur UV
+  /stages        6 arènes illustrées avec couches de parallaxe et particules atmosphériques
+  /combat        Moteur 60 Hz, collisions hitboxes/hurtboxes, parades, projectiles, KO, rounds
+  /effects       Particules, arcs de lame, ondes de choc, speedlines, flash et camera shake
+  /ai            IA tactique 3 niveaux (Facile, Normal, Difficile)
+  /audio         Synthétiseur Web Audio API (SFX ninja/combat + musiques d'arène et menu)
+  /controls      Clavier configurable, Gamepad API DualShock/DualSense, Tactile multipoint
+  /tournament    Progression Tournoi, Histoire et Survie
+  /ui            Menus complets, HUD de combat, deck tactile portrait 9:16
+/assets
+  /characters    Manifeste spritesheets
+  /stages        Manifeste arènes
+  /sounds        Manifeste SFX
+  /music         Manifeste musiques
+  /ui            Emblème SVG
 ```
 
-Puis ouvrez http://localhost:8000.
+## Lancement et déploiement
 
-## Commandes
+```bash
+# Installer les dépendances
+npm install
 
-| Touche | Action |
-| --- | --- |
-| A / D | Déplacement |
-| W | Saut |
-| J | Attaque |
-| K | Attaque spéciale |
-| L | Attaque ultime |
-| I | Garde |
-| R | Recommencer |
+# Lancer en développement (port 3000)
+npm run dev
 
-## Fonctionnalités actuelles
+# Compiler pour la production (dist/)
+npm run build
 
-- Combat 1 contre 1 contre une IA simple
-- Quatre combattants prototypes, avec déblocage progressif
-- Attaques de mêlée, projectiles et attaque ultime
-- Santé, énergie, jauge ultime et chronomètre
-- Mode tournoi
-- Rendu Three.js avec caméra orthographique
-
-## Feuille de route
-
-1. Remplacer les formes provisoires par des spritesheets Chibi dessinées.
-2. Ajouter les animations idle, marche, saut, attaque, dégâts et KO.
-3. Construire un système de hitboxes/hurtboxes et de combos.
-4. Ajouter les écrans titre, sélection de combattant et sélection d'arène.
-5. Améliorer l'IA et l'équilibrage.
-
-Les combattants actuels sont des créations originales provisoires. L'utilisation commerciale de personnages, noms, apparences ou pouvoirs de franchises manga nécessite les autorisations correspondantes.
+# Servir le build de production avec Express (port 3000)
+npm start
+```
