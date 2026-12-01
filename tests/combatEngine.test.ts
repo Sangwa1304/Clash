@@ -556,13 +556,13 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     engine.startMatch(escanor, opponent, 'quick', 128, 2, 99);
     advanceFrames(engine, 95);
     const actor = engine.actors![0];
-    actor.energy = 20;
+    actor.energy = 95;
     advanceFrames(engine, 60);
 
-    expect(actor.energy).toBeGreaterThan(20);
+    expect(actor.energy).toBeGreaterThan(95);
     const hudUpdate = (events.onHudUpdate as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
     expect(hudUpdate?.[0].resourceKind).toBe('solar');
     expect(hudUpdate?.[0].resourceMax).toBe(100);
-    expect(hudUpdate?.[0].resourceStacks).toBeGreaterThanOrEqual(0);
+    expect(hudUpdate?.[0].resourceStacks).toBeGreaterThanOrEqual(2);
   });
 });
