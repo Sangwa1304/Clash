@@ -64,6 +64,7 @@ export interface FighterActor {
   state: AnimationState;
   stateFrames: number;
   activeMove: MoveKey | null;
+  authoredActionMove: MoveFrameData | null;
   activeSpecialVariant: number;
   pendingSpecialVariant: number | null;
   triggeredHitSlots: Set<number>;
@@ -103,6 +104,8 @@ const MOVE_TO_ANIM: Record<MoveKey, AnimationState> = {
   ultimate: 'ultimate',
   throw: 'heavy',
   airAttack: 'light',
+  runAttack: 'combo',
+  groundAttack: 'heavy',
 };
 
 export class CombatEngine {
@@ -314,6 +317,7 @@ export class CombatEngine {
       state: 'idle',
       stateFrames: 0,
       activeMove: null,
+      authoredActionMove: null,
       activeSpecialVariant: 0,
       pendingSpecialVariant: null,
       triggeredHitSlots: new Set(),
@@ -353,6 +357,7 @@ export class CombatEngine {
     a.state = 'idle';
     a.stateFrames = 0;
     a.activeMove = null;
+    a.authoredActionMove = null;
     a.activeSpecialVariant = 0;
     a.pendingSpecialVariant = null;
     a.triggeredHitSlots.clear();
@@ -467,6 +472,7 @@ export class CombatEngine {
   }
 
   private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
+    if ((key === 'runAttack' || key === 'groundAttack') && a.authoredActionMove) return a.authoredActionMove;
     if (key === 'special' && a.config.specialVariants?.length) {
       return a.config.specialVariants[a.activeSpecialVariant] ?? a.config.specialVariants[0];
     }
@@ -734,6 +740,15 @@ export class CombatEngine {
 
     if (a.state === 'getup') {
       a.vx = 0;
+      if (input.justLight || input.justHeavy) {
+        const slot = input.justHeavy ? 1 : 0;
+        const move = a.config.groundAttacks?.[slot];
+        if (move) {
+          this.startAttack(a, opp, 'groundAttack', move);
+          this.applyPhysics(a);
+          return;
+        }
+      }
       if (a.stateFrames >= 16) {
         this.setActorState(a, 'idle');
       }
@@ -787,6 +802,7 @@ export class CombatEngine {
       // Cancel airAttack cleanly on landing
       if (a.activeMove === 'airAttack' && a.grounded) {
         a.activeMove = null;
+        a.authoredActionMove = null;
         this.setActorState(a, 'landing');
         return;
       }
@@ -799,6 +815,7 @@ export class CombatEngine {
 
       if (a.stateFrames >= total) {
         a.activeMove = null;
+        a.authoredActionMove = null;
         this.setActorState(a, a.grounded ? 'idle' : 'fall');
       }
       return;
@@ -844,6 +861,18 @@ export class CombatEngine {
       this.startAttack(a, opp, 'airAttack');
       this.applyPhysics(a);
       return;
+    }
+
+    // Authored running attacks: light selects the fast route, heavy the launcher route.
+    const moveDirForAttack = Math.abs(input.moveX) > 0.15 ? input.moveX : input.right ? 1 : input.left ? -1 : 0;
+    const isRunningAttack = a.grounded && (a.dashTimer > 0 || Math.abs(moveDirForAttack) > 0.85);
+    if (isRunningAttack && (input.justLight || input.justHeavy)) {
+      const move = a.config.runAttacks?.[input.justHeavy ? 1 : 0];
+      if (move) {
+        this.startAttack(a, opp, 'runAttack', move);
+        this.applyPhysics(a);
+        return;
+      }
     }
 
     // Grounded Attack Triggers (with 6-frame input buffer consumption)
@@ -987,9 +1016,10 @@ export class CombatEngine {
     return false;
   }
 
-  private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey): void {
+  private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey, authoredMove?: MoveFrameData): void {
     a.facing = opp.x >= a.x ? 1 : -1;
     a.activeMove = moveKey;
+    a.authoredActionMove = authoredMove ?? null;
     if (moveKey === 'special') {
       a.activeSpecialVariant = a.pendingSpecialVariant ?? 0;
       a.pendingSpecialVariant = null;
