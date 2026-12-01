@@ -55,6 +55,8 @@ describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
       expect(playable.moves.heavy.damage).toBeGreaterThan(0);
       expect(playable.moves.special.damage).toBeGreaterThan(0);
       expect(playable.moves.ultimate.damage).toBeGreaterThan(0);
+      expect(playable.specialVariants).toHaveLength(4);
+      expect(playable.commandProfile?.combos.filter((combo) => combo.action === 'special')).toHaveLength(4);
       expect(playable.palette.hexPrimary).toBeGreaterThanOrEqual(0);
     }
     expect(AUTHORED_FIGHTERS).toHaveLength(44);
