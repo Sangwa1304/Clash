@@ -1,7 +1,31 @@
 import { characterRegistry } from '../characters/roster';
-import { FighterId, GameSettings, SaveData } from './types';
+import {
+  AIDifficulty,
+  FighterId,
+  GameSettings,
+  PersistedTournamentMatch,
+  QualityPreset,
+  SaveData,
+  StageId,
+  TournamentBracketSlot,
+  TournamentBracketState,
+} from './types';
 
-const STORAGE_KEY = 'anime_clash_save_v2';
+export const SAVE_STORAGE_KEY = 'anime_clash_save_v3';
+export const LEGACY_STORAGE_KEYS = ['anime_clash_save_v2', 'anime_clash_save_v1'];
+export const CURRENT_SCHEMA_VERSION = 3;
+
+const VALID_STAGE_IDS: StageId[] = [
+  'ninja_temple',
+  'futuristic_city',
+  'burning_volcano',
+  'mystic_forest',
+  'celestial_arena',
+  'shadow_palace',
+];
+
+const VALID_DIFFICULTIES: AIDifficulty[] = ['easy', 'normal', 'hard'];
+const VALID_QUALITIES: QualityPreset[] = ['auto', 'low', 'medium', 'high'];
 
 export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.75,
@@ -42,21 +66,129 @@ export const DEFAULT_SETTINGS: GameSettings = {
   },
 };
 
-export const INITIAL_UNLOCKED: FighterId[] = ['kaito', 'ryuzen', 'akuma', 'hikari'];
+export const INITIAL_UNLOCKED: FighterId[] = [
+  'kaito',
+  'ryuzen',
+  'akuma',
+  'hikari',
+  'naruto',
+  'luffy',
+  'goku',
+  'deku',
+  'ichigo',
+  'gojo',
+  'tanjiro',
+  'saitama',
+];
 
 export function createDefaultSave(): SaveData {
   return {
-    unlockedFighters: [...INITIAL_UNLOCKED],
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    unlockedFighters: INITIAL_UNLOCKED.filter((id) => characterRegistry.has(id)),
     tournamentWins: 0,
     tournamentCurrentStage: 0,
     tournamentActiveFighter: null,
     tournamentRoster: [],
+    tournamentBracket: null,
     storyCompletedFighters: [],
     survivalBestStreak: 0,
     totalWins: 0,
     totalMatches: 0,
     totalKos: 0,
     settings: structuredClone(DEFAULT_SETTINGS),
+  };
+}
+
+function clampNum(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeStageId(id: unknown): StageId {
+  return typeof id === 'string' && VALID_STAGE_IDS.includes(id as StageId)
+    ? (id as StageId)
+    : 'ninja_temple';
+}
+
+function sanitizeTournamentRoster(raw: unknown): PersistedTournamentMatch[] {
+  if (!Array.isArray(raw)) return [];
+  const clean: PersistedTournamentMatch[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i] as Partial<PersistedTournamentMatch> | null;
+    if (!item || typeof item.opponentId !== 'string' || !characterRegistry.has(item.opponentId)) {
+      continue;
+    }
+    clean.push({
+      stageIndex: typeof item.stageIndex === 'number' ? item.stageIndex : i,
+      opponentId: item.opponentId,
+      arenaId: sanitizeStageId(item.arenaId),
+      rewardUnlock:
+        typeof item.rewardUnlock === 'string' && characterRegistry.has(item.rewardUnlock)
+          ? item.rewardUnlock
+          : undefined,
+      roundName: typeof item.roundName === 'string' ? item.roundName : undefined,
+      p1Id:
+        typeof item.p1Id === 'string' && characterRegistry.has(item.p1Id) ? item.p1Id : undefined,
+      winnerId:
+        typeof item.winnerId === 'string' && characterRegistry.has(item.winnerId)
+          ? item.winnerId
+          : null,
+    });
+  }
+  return clean;
+}
+
+function sanitizeTournamentBracket(raw: unknown): TournamentBracketState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Partial<TournamentBracketState>;
+  if (
+    typeof candidate.playerId !== 'string' ||
+    !characterRegistry.has(candidate.playerId) ||
+    !Array.isArray(candidate.rounds) ||
+    candidate.rounds.length === 0
+  ) {
+    return null;
+  }
+
+  const rounds: TournamentBracketSlot[][] = [];
+  for (const round of candidate.rounds) {
+    if (!Array.isArray(round) || round.length === 0) return null;
+    const cleanRound: TournamentBracketSlot[] = [];
+    for (const slot of round) {
+      if (
+        !slot ||
+        typeof slot.p1Id !== 'string' ||
+        typeof slot.p2Id !== 'string' ||
+        !characterRegistry.has(slot.p1Id) ||
+        !characterRegistry.has(slot.p2Id)
+      ) {
+        return null;
+      }
+      cleanRound.push({
+        matchId: typeof slot.matchId === 'string' ? slot.matchId : `m_${rounds.length}_${cleanRound.length}`,
+        roundIndex: typeof slot.roundIndex === 'number' ? slot.roundIndex : rounds.length,
+        slotIndex: typeof slot.slotIndex === 'number' ? slot.slotIndex : cleanRound.length,
+        p1Id: slot.p1Id,
+        p2Id: slot.p2Id,
+        winnerId:
+          typeof slot.winnerId === 'string' && characterRegistry.has(slot.winnerId)
+            ? slot.winnerId
+            : null,
+        arenaId: sanitizeStageId(slot.arenaId),
+        isPlayerMatch: Boolean(slot.isPlayerMatch),
+      });
+    }
+    rounds.push(cleanRound);
+  }
+
+  return {
+    playerId: candidate.playerId,
+    currentRound: Math.max(0, Math.min(rounds.length - 1, Math.floor(candidate.currentRound ?? 0))),
+    rounds,
+    championId:
+      typeof candidate.championId === 'string' && characterRegistry.has(candidate.championId)
+        ? candidate.championId
+        : null,
   };
 }
 
@@ -67,36 +199,107 @@ export class SaveSystem {
     this.data = this.load();
   }
 
+  private readRawPayload(): { raw: string | null; migrated: boolean } {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!storage) return { raw: null, migrated: false };
+    const current = storage.getItem(SAVE_STORAGE_KEY);
+    if (current) return { raw: current, migrated: false };
+
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      const legacy = storage.getItem(legacyKey);
+      if (legacy) return { raw: legacy, migrated: true };
+    }
+    return { raw: null, migrated: false };
+  }
+
+  private sanitizeParsedSave(parsed: Partial<SaveData>): SaveData {
+    const def = createDefaultSave();
+    const validUnlockedRaw = Array.isArray(parsed.unlockedFighters)
+      ? parsed.unlockedFighters.filter((id): id is FighterId => typeof id === 'string' && characterRegistry.has(id))
+      : [];
+    const unlockedFighters = Array.from(new Set([...def.unlockedFighters, ...validUnlockedRaw]));
+
+    const storyCompletedFighters = Array.isArray(parsed.storyCompletedFighters)
+      ? Array.from(
+          new Set(
+            parsed.storyCompletedFighters.filter(
+              (id): id is FighterId => typeof id === 'string' && characterRegistry.has(id)
+            )
+          )
+        )
+      : [];
+
+    const tournamentRoster = sanitizeTournamentRoster(parsed.tournamentRoster);
+    const tournamentBracket = sanitizeTournamentBracket(parsed.tournamentBracket);
+    const rawActive =
+      typeof parsed.tournamentActiveFighter === 'string' &&
+      characterRegistry.has(parsed.tournamentActiveFighter)
+        ? parsed.tournamentActiveFighter
+        : null;
+    const tournamentActiveFighter = rawActive && tournamentRoster.length > 0 ? rawActive : null;
+
+    const sIn: Partial<GameSettings> = parsed.settings ?? {};
+    const settings: GameSettings = {
+      ...def.settings,
+      ...sIn,
+      masterVolume: clampNum(sIn.masterVolume, 0, 1, def.settings.masterVolume),
+      musicVolume: clampNum(sIn.musicVolume, 0, 1, def.settings.musicVolume),
+      sfxVolume: clampNum(sIn.sfxVolume, 0, 1, def.settings.sfxVolume),
+      roundTime: Math.round(clampNum(sIn.roundTime, 30, 180, def.settings.roundTime)),
+      roundsToWin: Math.round(clampNum(sIn.roundsToWin, 1, 5, def.settings.roundsToWin)),
+      aiDifficulty: VALID_DIFFICULTIES.includes(sIn.aiDifficulty as AIDifficulty)
+        ? (sIn.aiDifficulty as AIDifficulty)
+        : def.settings.aiDifficulty,
+      quality: VALID_QUALITIES.includes(sIn.quality as QualityPreset)
+        ? (sIn.quality as QualityPreset)
+        : def.settings.quality,
+      keyBindings: {
+        ...def.settings.keyBindings,
+        ...(sIn.keyBindings ?? {}),
+      },
+      gamepadBindings: {
+        ...def.settings.gamepadBindings,
+        ...(sIn.gamepadBindings ?? {}),
+      },
+    };
+
+    return {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      unlockedFighters,
+      tournamentWins: Math.max(0, Math.floor(clampNum(parsed.tournamentWins, 0, 99999, 0))),
+      tournamentCurrentStage: tournamentActiveFighter
+        ? Math.max(
+            0,
+            Math.min(
+              tournamentRoster.length - 1,
+              Math.floor(clampNum(parsed.tournamentCurrentStage, 0, 32, 0))
+            )
+          )
+        : 0,
+      tournamentActiveFighter,
+      tournamentRoster: tournamentActiveFighter ? tournamentRoster : [],
+      tournamentBracket: tournamentActiveFighter ? tournamentBracket : null,
+      storyCompletedFighters,
+      survivalBestStreak: Math.max(0, Math.floor(clampNum(parsed.survivalBestStreak, 0, 99999, 0))),
+      totalWins: Math.max(0, Math.floor(clampNum(parsed.totalWins, 0, 999999, 0))),
+      totalMatches: Math.max(0, Math.floor(clampNum(parsed.totalMatches, 0, 999999, 0))),
+      totalKos: Math.max(0, Math.floor(clampNum(parsed.totalKos, 0, 999999, 0))),
+      settings,
+    };
+  }
+
   private load(): SaveData {
     try {
-      const storage = typeof localStorage !== 'undefined' ? localStorage : null;
-      const raw = storage?.getItem(STORAGE_KEY);
+      const { raw, migrated } = this.readRawPayload();
       if (!raw) return createDefaultSave();
       const parsed = JSON.parse(raw) as Partial<SaveData>;
-      const def = createDefaultSave();
-      return {
-        ...def,
-        ...parsed,
-        unlockedFighters: Array.from(
-          new Set([...INITIAL_UNLOCKED, ...(parsed.unlockedFighters ?? [])])
-        ),
-        tournamentRoster: Array.isArray(parsed.tournamentRoster) ? parsed.tournamentRoster : [],
-        storyCompletedFighters: Array.isArray(parsed.storyCompletedFighters)
-          ? parsed.storyCompletedFighters
-          : [],
-        settings: {
-          ...def.settings,
-          ...(parsed.settings ?? {}),
-          keyBindings: {
-            ...def.settings.keyBindings,
-            ...(parsed.settings?.keyBindings ?? {}),
-          },
-          gamepadBindings: {
-            ...def.settings.gamepadBindings,
-            ...(parsed.settings?.gamepadBindings ?? {}),
-          },
-        },
-      };
+      if (!parsed || typeof parsed !== 'object') return createDefaultSave();
+      const clean = this.sanitizeParsedSave(parsed);
+      if (migrated) {
+        this.data = clean;
+        this.save();
+      }
+      return clean;
     } catch {
       return createDefaultSave();
     }
@@ -105,7 +308,8 @@ export class SaveSystem {
   public save(): void {
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+        this.data.schemaVersion = CURRENT_SCHEMA_VERSION;
+        localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.data));
       }
     } catch {
       // Ignore storage quota errors in restricted environments
@@ -130,6 +334,7 @@ export class SaveSystem {
   }
 
   public unlockFighter(id: FighterId): boolean {
+    if (!characterRegistry.has(id)) return false;
     if (this.data.unlockedFighters.includes(id)) return false;
     this.data.unlockedFighters.push(id);
     this.save();

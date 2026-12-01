@@ -12,6 +12,7 @@ export type AnimationState =
   | 'combo'
   | 'special'
   | 'ultimate'
+  | 'transform'
   | 'hit'
   | 'knockback'
   | 'knockdown'
@@ -60,6 +61,15 @@ export type StageId =
 
 export type QualityPreset = 'auto' | 'low' | 'medium' | 'high';
 
+export type UniverseGroupId =
+  | 'all'
+  | 'original'
+  | 'naruto'
+  | 'one_piece'
+  | 'dragon_ball'
+  | 'my_hero'
+  | 'others';
+
 export type WeaponType =
   | 'katana'
   | 'gauntlets'
@@ -68,7 +78,48 @@ export type WeaponType =
   | 'dual_blades'
   | 'fans'
   | 'hammer'
-  | 'sickles';
+  | 'sickles'
+  | 'kunai'
+  | 'staff'
+  | 'greatsword'
+  | 'orb'
+  | 'scythe'
+  | 'energy_blade'
+  | 'cannon';
+
+export type HairStyle =
+  | 'spiky'
+  | 'swept'
+  | 'wild'
+  | 'ribbons'
+  | 'ronin_hat'
+  | 'bob'
+  | 'visor'
+  | 'twintails'
+  | 'ponytail'
+  | 'bald'
+  | 'long'
+  | 'flame'
+  | 'dual_tone'
+  | 'slicked';
+
+export type AccessoryType =
+  | 'headband'
+  | 'pauldrons'
+  | 'oni_mask'
+  | 'wings'
+  | 'scarf'
+  | 'crystal'
+  | 'armor'
+  | 'bells'
+  | 'straw_hat'
+  | 'cloak'
+  | 'cape'
+  | 'blindfold'
+  | 'aura_ring'
+  | 'horns'
+  | 'goggles'
+  | 'tails';
 
 export type WeaponCategory = 'blade' | 'fist' | 'heavy' | 'wind';
 
@@ -125,6 +176,11 @@ export interface MoveFrameData {
   /** Formal cancel targets allowed on hit/active completion */
   cancelInto?: MoveKey[];
   isProjectile?: boolean;
+  projectileCount?: number;
+  projectileSpread?: number;
+  projectileSpeed?: number;
+  projectileRadius?: number;
+  invulnStartup?: boolean;
   isTeleport?: boolean;
   isBeam?: boolean;
   isArea?: boolean;
@@ -187,8 +243,8 @@ export interface FighterConfig {
   ultimateDesc: string;
   weaponType: WeaponType;
   weaponCategory?: WeaponCategory;
-  hairStyle: 'spiky' | 'swept' | 'wild' | 'ribbons' | 'ronin_hat' | 'bob' | 'visor' | 'twintails';
-  accessory: 'headband' | 'pauldrons' | 'oni_mask' | 'wings' | 'scarf' | 'crystal' | 'armor' | 'bells';
+  hairStyle: HairStyle;
+  accessory: AccessoryType;
   palette: FighterPalette;
   spriteSource?: FighterSpriteSource;
   transformation?: TransformationConfig;
@@ -327,14 +383,37 @@ export interface PersistedTournamentMatch {
   opponentId: FighterId;
   arenaId: StageId;
   rewardUnlock?: FighterId;
+  roundName?: string;
+  p1Id?: FighterId;
+  winnerId?: FighterId | null;
+}
+
+export interface TournamentBracketSlot {
+  matchId: string;
+  roundIndex: number;
+  slotIndex: number;
+  p1Id: FighterId;
+  p2Id: FighterId;
+  winnerId: FighterId | null;
+  arenaId: StageId;
+  isPlayerMatch: boolean;
+}
+
+export interface TournamentBracketState {
+  playerId: FighterId;
+  currentRound: number;
+  rounds: TournamentBracketSlot[][];
+  championId: FighterId | null;
 }
 
 export interface SaveData {
+  schemaVersion?: number;
   unlockedFighters: FighterId[];
   tournamentWins: number;
   tournamentCurrentStage: number;
   tournamentActiveFighter: FighterId | null;
   tournamentRoster?: PersistedTournamentMatch[];
+  tournamentBracket?: TournamentBracketState | null;
   storyCompletedFighters: FighterId[];
   survivalBestStreak: number;
   totalWins: number;

@@ -1032,6 +1032,9 @@ export const ORIGINAL_FIGHTERS: FighterConfig[] = [
         ultGain: 16,
         guardDamage: 21,
         isProjectile: true,
+        projectileCount: 3,
+        projectileSpread: 0.14,
+        projectileRadius: 0.22,
       },
       ultimate: {
         startup: 11,

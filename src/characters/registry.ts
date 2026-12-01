@@ -2,6 +2,7 @@ import {
   FighterConfig,
   FighterId,
   MoveFrameData,
+  UniverseGroupId,
   WeaponCategory,
   WeaponType,
 } from '../core/types';
@@ -11,6 +12,33 @@ export interface SheetValidationResult {
   errors: string[];
   warnings: string[];
   balanceScore: number;
+}
+
+export const UNIVERSE_GROUPS: Array<{ id: UniverseGroupId; label: string }> = [
+  { id: 'all', label: 'Tous' },
+  { id: 'original', label: 'Originaux' },
+  { id: 'naruto', label: 'Naruto' },
+  { id: 'one_piece', label: 'One Piece' },
+  { id: 'dragon_ball', label: 'Dragon Ball' },
+  { id: 'my_hero', label: 'My Hero Academia' },
+  { id: 'others', label: 'Autres Univers' },
+];
+
+export function mapUniverseToGroup(universe?: string): UniverseGroupId {
+  switch (universe) {
+    case 'original':
+      return 'original';
+    case 'naruto':
+      return 'naruto';
+    case 'one_piece':
+      return 'one_piece';
+    case 'dragon_ball':
+      return 'dragon_ball';
+    case 'my_hero':
+      return 'my_hero';
+    default:
+      return 'others';
+  }
 }
 
 const DEFAULT_THROW_MOVE: MoveFrameData = {
@@ -57,13 +85,20 @@ export function inferWeaponCategory(weaponType: WeaponType): WeaponCategory {
     case 'dual_blades':
     case 'halberd':
     case 'sickles':
+    case 'kunai':
+    case 'greatsword':
+    case 'scythe':
+    case 'energy_blade':
       return 'blade';
     case 'gauntlets':
     case 'claws':
       return 'fist';
     case 'hammer':
+    case 'staff':
+    case 'cannon':
       return 'heavy';
     case 'fans':
+    case 'orb':
       return 'wind';
   }
 }
@@ -209,7 +244,15 @@ export class CharacterRegistry {
   }
 
   public getById(id: FighterId): FighterConfig {
-    return this.byId.get(id) ?? this.fighters[0];
+    const found = this.byId.get(id);
+    if (!found) {
+      throw new Error(`Unknown fighter id: "${id}"`);
+    }
+    return found;
+  }
+
+  public findById(id: FighterId): FighterConfig | undefined {
+    return this.byId.get(id);
   }
 
   public has(id: FighterId): boolean {
@@ -218,6 +261,11 @@ export class CharacterRegistry {
 
   public getByUniverse(universe: string): FighterConfig[] {
     return this.fighters.filter((f) => (f.universe ?? 'original') === universe);
+  }
+
+  public getByUniverseGroup(group: UniverseGroupId): FighterConfig[] {
+    if (group === 'all') return this.fighters;
+    return this.fighters.filter((f) => mapUniverseToGroup(f.universe) === group);
   }
 
   public getUniverses(): string[] {

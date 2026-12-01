@@ -222,6 +222,18 @@ export class AudioEngine {
     this.currentTheme = null;
   }
 
+  public dispose(): void {
+    this.stopMusic();
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+    this.masterGain = null;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.noiseBuffer = null;
+  }
+
   private triggerMusicStep(profile: StageMusicProfile, step: number, atTime: number): void {
     if (!this.ctx || !this.musicGain) return;
 

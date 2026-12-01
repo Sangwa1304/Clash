@@ -691,8 +691,19 @@ export class CombatEngine {
         if (cancelled) return;
       }
 
+      const prevSide = a.x <= opp.x ? -1 : 1;
       a.vx *= a.activeMove === 'airAttack' ? 0.96 : 0.85;
       this.applyPhysics(a);
+
+      // Prevent grounded melee lunges from tunneling cleanly past a grounded opponent
+      if (!move.isTeleport && !move.isArea && a.grounded && opp.grounded) {
+        const crossed = (a.x - opp.x) * prevSide < 0;
+        if (crossed) {
+          a.x = THREE.MathUtils.clamp(opp.x + prevSide * 1.15, -ARENA_HALF_WIDTH, ARENA_HALF_WIDTH);
+          a.vx = 0;
+          this.syncActorTransforms(a);
+        }
+      }
 
       // Cancel airAttack cleanly on landing
       if (a.activeMove === 'airAttack' && a.grounded) {
@@ -831,7 +842,7 @@ export class CombatEngine {
       }
     } else {
       a.vx *= a.grounded ? 0.65 : 0.92;
-      if (a.grounded && Math.abs(a.vx) < 0.25) {
+      if (a.grounded && Math.abs(a.vx) < 0.25 && !(a.state === 'transform' && a.stateFrames < 14)) {
         a.vx = 0;
         this.setActorState(a, 'idle');
       }
@@ -859,6 +870,7 @@ export class CombatEngine {
     a.transformFrames = tf.durationFrames;
     a.invulnFrames = 18;
     a.animator.setTransformTint(tf.auraColorHex);
+    this.setActorState(a, 'transform', true);
     this.audio.playSfx('transform');
     this.vfx.spawnUltimateBurst(a.x, a.y + 1.0, tf.auraColorHex);
     this.announce(tf.name.toUpperCase(), a.config.name, 65);
@@ -903,6 +915,11 @@ export class CombatEngine {
     a.moveConnected = false;
     a.comboBuffer = false;
     this.setActorState(a, MOVE_TO_ANIM[moveKey], true);
+
+    const move = this.getMoveData(a, moveKey);
+    if (move.invulnStartup) {
+      a.invulnFrames = Math.max(a.invulnFrames, move.startup);
+    }
 
     const weaponCat = a.config.weaponCategory ?? inferWeaponCategory(a.config.weaponType);
 
@@ -980,18 +997,23 @@ export class CombatEngine {
 
   private spawnProjectile(a: FighterActor, move: MoveFrameData, isUltimate: boolean): void {
     const colorHex = a.config.palette.hexPrimary;
-    const isSpread = a.config.id === 'yuki' && !isUltimate;
-    const angles = isSpread ? [-0.14, 0, 0.14] : [0];
+    const count = Math.max(1, move.projectileCount ?? 1);
+    const spread = move.projectileSpread ?? 0.14;
+    const angles =
+      count === 1
+        ? [0]
+        : Array.from({ length: count }, (_, idx) => (idx - (count - 1) * 0.5) * spread);
     const dmgMult = a.transformed && a.config.transformation ? a.config.transformation.damageMult : 1;
+    const radius = move.projectileRadius ?? (isUltimate ? 0.58 : count > 1 ? 0.22 : 0.34);
+    const speed = move.projectileSpeed ?? (isUltimate ? 15.5 : 11.2);
+    const perProjDmg = (count > 1 ? move.damage / (count * 0.75) : move.damage) * dmgMult;
 
     this.audio.playSfx(a.config.element === 'Feu' ? 'fire' : 'projectile');
 
     for (const ang of angles) {
       const slot = this.projectilePool.find((p) => !p.active) ?? this.createProjectileSlot();
-      const radius = isUltimate ? 0.58 : isSpread ? 0.22 : 0.34;
       const startX = a.x + a.facing * 0.95;
       const startY = a.y + 1.05;
-      const speed = isUltimate ? 15.5 : 11.2;
 
       (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
       slot.mesh.scale.setScalar(radius);
@@ -1005,7 +1027,7 @@ export class CombatEngine {
       slot.vx = Math.cos(ang) * a.facing * speed;
       slot.vy = Math.sin(ang) * speed;
       slot.radius = radius;
-      slot.damage = (isSpread ? move.damage / 2.2 : move.damage) * dmgMult;
+      slot.damage = perProjDmg;
       slot.guardDamage = move.guardDamage ?? 20;
       slot.knockbackX = move.knockbackX;
       slot.knockbackY = move.knockbackY;
@@ -1408,7 +1430,11 @@ export class CombatEngine {
   }
 
   public getActiveHitbox(a: FighterActor, move: MoveFrameData): HitboxRect {
-    const startX = a.facing === 1 ? a.x + 0.15 : a.x - 0.15 - move.rangeX;
+    const startX = move.isArea
+      ? a.x - move.rangeX * 0.5
+      : a.facing === 1
+      ? a.x - 0.12
+      : a.x + 0.12 - move.rangeX;
     return {
       x: startX,
       y: a.y + move.offsetY - move.rangeY * 0.5,

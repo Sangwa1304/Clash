@@ -33,7 +33,7 @@ export interface AnimTrackMeta {
 }
 
 export const GRID_COLS = 8;
-export const GRID_ROWS = 9;
+export const GRID_ROWS = 10;
 
 export const ANIM_ORDER: Array<{ state: AnimationState; frames: number; fps: number; loop: boolean }> = [
   { state: 'idle', frames: 4, fps: 7, loop: true },
@@ -49,6 +49,7 @@ export const ANIM_ORDER: Array<{ state: AnimationState; frames: number; fps: num
   { state: 'combo', frames: 6, fps: 18, loop: false },
   { state: 'special', frames: 5, fps: 15, loop: false },
   { state: 'ultimate', frames: 6, fps: 14, loop: false },
+  { state: 'transform', frames: 4, fps: 12, loop: false },
   { state: 'hit', frames: 3, fps: 14, loop: false },
   { state: 'knockback', frames: 3, fps: 12, loop: true },
   { state: 'knockdown', frames: 3, fps: 10, loop: false },
@@ -536,6 +537,62 @@ export function getPoseForFrame(state: AnimationState, frameIdx: number, totalFr
           expression: 'fierce',
         }),
         basePose({ bodyX: 0.04, torsoTilt: 0.14, auraIntensity: 0.3, expression: 'fierce' }),
+      ];
+      return phases[Math.min(frameIdx, phases.length - 1)];
+    }
+
+    case 'transform': {
+      const phases: ChibiPose[] = [
+        basePose({
+          bodyY: -0.02,
+          torsoTilt: 0.22,
+          squashX: 1.08,
+          squashY: 0.9,
+          frontArmAngle: -0.32,
+          frontForearmAngle: 1.5,
+          backArmAngle: -0.58,
+          backForearmAngle: 1.6,
+          auraIntensity: 0.55,
+          scarfWave: -0.4,
+          expression: 'fierce',
+        }),
+        basePose({
+          bodyY: 0.02,
+          torsoTilt: -0.1,
+          squashX: 0.95,
+          squashY: 1.04,
+          frontArmAngle: 0.3,
+          frontForearmAngle: 1.15,
+          backArmAngle: -0.35,
+          backForearmAngle: 1.2,
+          auraIntensity: 0.85,
+          scarfWave: -0.9,
+          expression: 'shout',
+        }),
+        basePose({
+          bodyY: 0.06,
+          torsoTilt: -0.22,
+          squashX: 0.96,
+          squashY: 1.08,
+          frontArmAngle: 2.35,
+          frontForearmAngle: 0.45,
+          backArmAngle: -2.2,
+          backForearmAngle: -0.45,
+          weaponSwing: 2,
+          auraIntensity: 1.0,
+          scarfWave: 1.0,
+          expression: 'shout',
+        }),
+        basePose({
+          bodyY: 0.02,
+          torsoTilt: 0.08,
+          frontArmAngle: 1.15,
+          frontForearmAngle: 1.05,
+          backArmAngle: -0.65,
+          auraIntensity: 0.78,
+          scarfWave: 0.75,
+          expression: 'fierce',
+        }),
       ];
       return phases[Math.min(frameIdx, phases.length - 1)];
     }
