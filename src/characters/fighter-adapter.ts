@@ -58,6 +58,61 @@ function frameMove(move: MoveDefinition, base: MoveFrameData): MoveFrameData {
   };
 }
 
+const RESOURCE_TUNING: Record<string, Partial<NonNullable<FighterConfig['resourceProfile']>>> = {
+  // Meter and resonance systems
+  akira: { kind: 'resonance', maxStacks: 4 },
+  hikari: { kind: 'resonance', maxStacks: 4 },
+  // Heat / reactor / elemental overdrive
+  shinra: { kind: 'heat', onMove: 2.5, overheatAt: 88, overheatRelease: 42 },
+  sanji: { kind: 'heat', onMove: 2, overheatAt: 90, overheatRelease: 38 },
+  genos: { kind: 'heat', onMove: 3, overheatAt: 82, overheatRelease: 35 },
+  natsu: { kind: 'heat', onMove: 2.5, overheatAt: 90, overheatRelease: 40 },
+  broly: { kind: 'heat', onMove: 1.5, overheatAt: 96, overheatRelease: 48 },
+  // Marks / seals earned by confirmed interactions
+  kuro: { kind: 'marks', maxStacks: 5 },
+  yuna: { kind: 'marks', maxStacks: 5 },
+  sasuke: { kind: 'marks', maxStacks: 4 },
+  aizen: { kind: 'marks', maxStacks: 5 },
+  byakuya: { kind: 'marks', maxStacks: 5 },
+  garou: { kind: 'marks', maxStacks: 4 },
+  // Discrete charge systems
+  raizen: { kind: 'charges', maxStacks: 4, onMove: 1.5 },
+  zero: { kind: 'charges', maxStacks: 3 },
+  gojo: { kind: 'charges', maxStacks: 3, onGuard: 4 },
+  law: { kind: 'charges', maxStacks: 4, regenPerSecond: 2 },
+  erza: { kind: 'charges', maxStacks: 4 },
+  meliodas: { kind: 'charges', maxStacks: 4, onGuard: 3 },
+  // Endurance and propulsion fuel
+  takeshi: { kind: 'stamina', onMove: 3, regenPerSecond: 7 },
+  zoro: { kind: 'stamina', onMove: 2.5, regenPerSecond: 5 },
+  tanjiro: { kind: 'stamina', onMove: 2, regenPerSecond: 6 },
+  giyu: { kind: 'stamina', onMove: 1.5, regenPerSecond: 6 },
+  mikasa: { kind: 'stamina', onMove: 3, regenPerSecond: 7 },
+  levi: { kind: 'stamina', onMove: 3.5, regenPerSecond: 5 },
+  zenitsu: { kind: 'stamina', onMove: 2.5, regenPerSecond: 6 },
+  eren: { kind: 'stamina', onMove: 2, regenPerSecond: 5 },
+  // Rage / latent power from pressure and damage
+  gohan: { kind: 'rage', onDamageTaken: 12, maxStacks: 3 },
+  broly: { kind: 'heat', onDamageTaken: 14, onMove: 1.5, overheatAt: 96, overheatRelease: 48 },
+  kenpachi: { kind: 'rage', onDamageTaken: 14, onHit: 7, maxStacks: 4 },
+  saitama: { kind: 'rage', onDamageTaken: 8, onHit: 4, maxStacks: 3 },
+  vegeta: { kind: 'rage', onDamageTaken: 9, onHit: 6, maxStacks: 4 },
+  luffy: { kind: 'rage', onDamageTaken: 8, onHit: 6, maxStacks: 4 },
+  // Focus / timed control
+  goku: { kind: 'concentration', onMove: 1.5, regenPerSecond: 5 },
+  naruto: { kind: 'concentration', onMove: 2, regenPerSecond: 5 },
+  madara: { kind: 'concentration', onMove: 1, regenPerSecond: 4 },
+  itachi: { kind: 'concentration', onMove: 1.5, regenPerSecond: 5 },
+  ichigo: { kind: 'concentration', onMove: 2, regenPerSecond: 4 },
+  sukuna: { kind: 'concentration', onMove: 1.5, regenPerSecond: 4 },
+  yuji: { kind: 'concentration', onMove: 2, regenPerSecond: 6 },
+  megumi: { kind: 'concentration', onMove: 2, regenPerSecond: 4 },
+  nezuko: { kind: 'concentration', onMove: 1, regenPerSecond: 4 },
+  alucard: { kind: 'concentration', onMove: 1.5, regenPerSecond: 4 },
+  tatsumaki: { kind: 'concentration', onMove: 3, regenPerSecond: 3 },
+  escanor: { kind: 'solar', regenPerSecond: 5, maxStacks: 3 },
+};
+
 /** Converts the authored 44-fighter schema into the legacy renderer/physics contract. */
 export function adaptFighterDefinition(
   definition: FighterDefinition,
@@ -114,7 +169,7 @@ export function adaptFighterDefinition(
     specialCosts: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).resourceCost),
     runAttacks: [frameMove(find('-run1'), template.moves.heavy), frameMove(find('-run2'), template.moves.heavy)],
     groundAttacks: [frameMove(find('-ground1'), template.moves.heavy), frameMove(find('-ground2'), template.moves.special)],
-    resourceProfile: { ...definition.resource },
+    resourceProfile: { ...definition.resource, ...(RESOURCE_TUNING[definition.id] ?? { kind: 'resonance' }) },
     defenseProfile: { ...definition.defense },
     commandProfile: undefined,
     ultimateName: definition.ultimate.name,
