@@ -74,6 +74,17 @@ export function adaptFighterDefinition(
   const special = find('-sp2');
   const ultimate = find('-ultimate');
   const air = find('-air1');
+  const ultimateFrameMove = {
+    ...ultimate,
+    damage: definition.ultimate.damage,
+    range: definition.ultimate.range,
+    frames: {
+      startup: definition.ultimate.startup,
+      active: definition.ultimate.active,
+      recovery: definition.ultimate.recovery,
+    },
+    resourceCost: definition.ultimate.cost,
+  };
   const primary = color(definition.visualIdentity.palette[0], template.palette.hexPrimary);
   const secondary = color(definition.visualIdentity.palette[1], template.palette.hexAccent);
   const transformed = definition.transformation;
@@ -102,6 +113,7 @@ export function adaptFighterDefinition(
     specialVariants: [0, 1, 2, 3].map((index) => frameMove(find(`-sp${index + 1}`), template.moves.special)),
     specialCosts: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).resourceCost),
     resourceProfile: { ...definition.resource },
+    defenseProfile: { ...definition.defense },
     commandProfile: undefined,
     ultimateName: definition.ultimate.name,
     ultimateDesc: definition.ultimate.condition,
@@ -131,7 +143,7 @@ export function adaptFighterDefinition(
       heavy: frameMove(heavy, template.moves.heavy),
       combo: frameMove(combo, template.moves.combo),
       special: frameMove(special, template.moves.special),
-      ultimate: frameMove(ultimate, template.moves.ultimate),
+      ultimate: frameMove(ultimateFrameMove, template.moves.ultimate),
       airAttack: frameMove(air, template.moves.airAttack ?? template.moves.light),
     },
     story: {
