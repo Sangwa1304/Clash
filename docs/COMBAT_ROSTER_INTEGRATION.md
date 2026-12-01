@@ -40,7 +40,7 @@ single-move occupancy, per-move cooldowns, passive resource regeneration, hit/gu
 resource gains, and timed transformation expiry. It is covered by
 `RosterCombatRuntime.test.ts`.
 
-This runtime remains a standalone reference state layer and is not yet the source of truth for the legacy CombatEngine actor state. The engine's existing energy/ultimate gauges, attack state, collision and transformation code continue to run the match. The adapter below maps authored move frame data into those existing mechanics; per-fighter resource economics and the full defense schema still need deeper engine integration.
+This runtime remains a standalone reference state layer and is not the source of truth for the legacy CombatEngine actor state. The engine's existing energy/ultimate gauges, attack state, collision and transformation code continue to run the match. The adapter maps the authored resource profile (initial value, passive regeneration, confirmed-hit gain, guarded-hit gain) onto the live energy gauge. The full dodge, parry, anti-air and throw-escape profiles remain descriptive; they are not yet independent defensive subsystems.
 
 
 ## Playable roster adapter and special variants
@@ -54,7 +54,23 @@ The registry currently contains 67 unique playable IDs.
 
 Each authored fighter's four special moves are mapped into four `specialVariants`.
 The command profile emits four distinct sequences and `CombatEngine` selects the
-matching frame-data variant when the sequence resolves. The standard Special button
-continues to use the default first variant. The renderer still uses the legacy
+matching frame-data variant and per-move resource cost when the sequence resolves.
+Command prefixes are buffered so the first button in a sequence does not accidentally
+fire a normal attack. The standard Special button continues to use the default first
+variant. Authored ultimate damage and timing are mapped from the separate ultimate
+specification rather than the zero-damage move placeholder. The renderer still uses the legacy
 procedural sprite pipeline: authored animation/VFX identifiers are metadata, not
 finished character-specific animation assets.
+
+
+## Live engine behavior and test coverage
+
+- The live energy gauge now uses each authored fighter's initial resource, passive
+  regeneration, confirmed-hit gain, guarded-hit gain and per-special costs.
+- Guard chip damage uses the authored guard-reduction percentage. Existing legacy
+  fighters retain their previous chip-damage ratio.
+- Four authored special command sequences are tested at the command resolver level;
+  the engine's special-variant selector and resource deduction are covered by match
+  tests. Authored ultimate damage/frame data is also validated.
+- The visible HUD still presents the shared legacy energy gauge; it does not yet
+  display each fighter's custom resource name/mechanic as a bespoke UI treatment.
