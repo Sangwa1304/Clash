@@ -72,5 +72,4 @@ finished character-specific animation assets.
 - Four authored special command sequences are tested at the command resolver level;
   the engine's special-variant selector and resource deduction are covered by match
   tests. Authored ultimate damage/frame data is also validated.
-- The visible HUD still presents the shared legacy energy gauge; it does not yet
-  display each fighter's custom resource name/mechanic as a bespoke UI treatment.
+- The HUD now labels the shared energy gauge with each fighter's custom resource name and exposes its mechanic as a tooltip. Distinct gauge behaviors/visualizations (e.g. charge stacks, marks, heat thresholds) are still future work.
