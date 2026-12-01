@@ -65,10 +65,6 @@ export class InputManager {
   private lastTouchTapDir: 'left' | 'right' | null = null;
   private lastTouchTapTime = 0;
 
-  // Chord latches to avoid duplicate throws/transforms in a single press
-  private prevThrowChord = false;
-  private prevTransformChord = false;
-
   // Joystick pointer tracking
   private joyPointerId: number | null = null;
   private joyOriginX = 0;
@@ -661,14 +657,6 @@ export class InputManager {
     const lightHeld = kbLight || gpLight || this.touchLight;
     const specialHeld = kbSpecial || gpSpecial || this.touchSpecial;
 
-    // Chord shortcuts across all platforms: Guard + Light = Throw, Guard + Special = Transform
-    const throwChordNow = guardHeld && lightHeld;
-    const transformChordNow = guardHeld && specialHeld;
-    const justThrowChord = throwChordNow && !this.prevThrowChord;
-    const justTransformChord = transformChordNow && !this.prevTransformChord;
-    this.prevThrowChord = throwChordNow;
-    this.prevTransformChord = transformChordNow;
-
     const state: InputState = {
       moveX: Math.max(-1, Math.min(1, moveX)),
       left: moveX < -0.15,
@@ -680,8 +668,8 @@ export class InputManager {
       heavy: kbHeavy || gpHeavy || this.touchHeavy,
       special: specialHeld,
       ultimate: kbUltimate || gpUltimate || this.touchUltimate,
-      throwBtn: kbThrow || gpThrow || this.touchThrow || throwChordNow,
-      transformBtn: kbTransform || gpTransform || this.touchTransform || transformChordNow,
+      throwBtn: kbThrow || gpThrow || this.touchThrow,
+      transformBtn: kbTransform || gpTransform || this.touchTransform,
       pause: kbPause || gpPause,
       justJump: kbJustJump || gpJustJump || tJustJump,
       justGuard: kbJustGuard || gpJustGuard || tJustGuard,
@@ -689,8 +677,8 @@ export class InputManager {
       justHeavy: kbJustHeavy || gpJustHeavy || tJustHeavy,
       justSpecial: kbJustSpecial || gpJustSpecial || tJustSpecial,
       justUltimate: kbJustUltimate || gpJustUltimate || tJustUltimate,
-      justThrow: kbJustThrow || gpJustThrow || tJustThrow || justThrowChord,
-      justTransform: kbJustTransform || gpJustTransform || tJustTransform || justTransformChord,
+      justThrow: kbJustThrow || gpJustThrow || tJustThrow,
+      justTransform: kbJustTransform || gpJustTransform || tJustTransform,
       justPause: kbJustPause || gpJustPause,
       justDashLeft: this.dashLeftQueued || gpJustDashLeft,
       justDashRight: this.dashRightQueued || gpJustDashRight,

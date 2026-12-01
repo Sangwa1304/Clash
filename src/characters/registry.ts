@@ -103,12 +103,61 @@ export function inferWeaponCategory(weaponType: WeaponType): WeaponCategory {
   }
 }
 
+const SPECIAL_SEQUENCES = [
+  ['square', 'square', 'triangle'],
+  ['square', 'triangle', 'square'],
+  ['triangle', 'square', 'triangle'],
+  ['forward+square', 'triangle'],
+  ['square', 'forward+triangle'],
+  ['back+square', 'triangle'],
+] as const;
+const ULTIMATE_SEQUENCES = [
+  ['circle+triangle', 'square', 'triangle'],
+  ['forward+triangle', 'square', 'square'],
+  ['square', 'circle+triangle'],
+  ['triangle', 'triangle', 'square'],
+  ['back+circle', 'triangle', 'square'],
+  ['forward+circle+triangle', 'square'],
+] as const;
+const COUNTER_SEQUENCES = ['back+circle+triangle', 'circle+cross', 'down+circle+triangle', 'back+circle+square', 'forward+circle+cross', 'down+circle+square'] as const;
+const PERMUTATION_SEQUENCES = ['back+circle+cross', 'forward+circle+square', 'down+circle+cross', 'forward+circle+cross', 'back+circle+square+cross', 'down+circle+square+cross'] as const;
+const THROW_SEQUENCES = ['circle+square', 'forward+circle+square', 'back+circle+square+triangle', 'down+circle+square', 'forward+circle+triangle+square', 'back+circle+square'] as const;
+const TRANSFORM_SEQUENCES = ['circle+triangle+cross', 'back+circle+triangle+cross', 'forward+circle+triangle+cross', 'down+circle+triangle+cross', 'circle+square+cross', 'back+circle+square+cross'] as const;
+
+function fighterSeed(id: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+  return hash >>> 0;
+}
+
+export function createFighterCommandProfile(raw: FighterConfig): FighterConfig['commandProfile'] {
+  if (raw.commandProfile?.combos?.length) return raw.commandProfile;
+  const seed = fighterSeed(raw.id);
+  const variant = seed % SPECIAL_SEQUENCES.length;
+  const ultimateVariant = (variant + Math.floor(seed / 7) + 1) % ULTIMATE_SEQUENCES.length;
+  const counterVariant = (variant + Math.floor(seed / 11)) % COUNTER_SEQUENCES.length;
+  const permutationVariant = (variant + Math.floor(seed / 13) + 2) % PERMUTATION_SEQUENCES.length;
+  const throwVariant = (variant + Math.floor(seed / 17) + 1) % THROW_SEQUENCES.length;
+  const transformVariant = (variant + Math.floor(seed / 19) + 3) % TRANSFORM_SEQUENCES.length;
+  return {
+    combos: [
+      { id: 'signature-special', name: raw.specialName, sequence: [...SPECIAL_SEQUENCES[variant]], action: 'special', windowFrames: 34, energyCost: 25 },
+      { id: 'signature-ultimate', name: raw.ultimateName, sequence: [...ULTIMATE_SEQUENCES[ultimateVariant]], action: 'ultimate', windowFrames: 42, ultCost: 100 },
+      { id: 'signature-counter', name: 'Contre ' + raw.name, sequence: [COUNTER_SEQUENCES[counterVariant]], action: 'counter', windowFrames: 18, energyCost: 12 },
+      { id: 'signature-permutation', name: 'Permutation ' + raw.name, sequence: [PERMUTATION_SEQUENCES[permutationVariant]], action: 'permutation', windowFrames: 18, energyCost: 18 },
+      { id: 'signature-throw', name: 'Projection ' + raw.name, sequence: [THROW_SEQUENCES[throwVariant]], action: 'throw', windowFrames: 18 },
+      ...(raw.transformation ? [{ id: 'signature-transform', name: raw.transformation.name, sequence: [TRANSFORM_SEQUENCES[transformVariant]], action: 'transform' as const, windowFrames: 20 }] : []),
+    ],
+  };
+}
+
 export function normalizeFighterSheet(raw: FighterConfig): FighterConfig {
   const throwMove = raw.moves.throw ?? { ...DEFAULT_THROW_MOVE };
   const airAttack = raw.moves.airAttack ?? { ...DEFAULT_AIR_MOVE };
   return {
     ...raw,
     universe: raw.universe ?? 'original',
+    commandProfile: createFighterCommandProfile(raw),
     weaponCategory: raw.weaponCategory ?? inferWeaponCategory(raw.weaponType),
     moves: {
       ...raw.moves,

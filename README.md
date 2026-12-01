@@ -4,7 +4,7 @@ Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **Type
 
 ## Fonctionnalités principales
 
-- **8 combattants originaux dessinés en cel-shading Chibi** :
+- **44 combattants enregistrés** (8 originaux et 36 invités de différents univers) :
   - **KAITO** (Feu · Katana énergétique · Ultime : *Dragon de Flammes*)
   - **RYUZEN** (Foudre · Dash éclair · Ultime : *Frappe Céleste*)
   - **AKUMA** (Ténèbres · Téléportation abyssale · Ultime : *Explosion Abyssale*)
@@ -21,17 +21,17 @@ Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **Type
 - **Compatibilité multiplateforme** :
   - **Android Portrait 9:16** : joystick virtuel gauche + boutons multipoint tactiles droite sans défilement accidentel.
   - **Windows Clavier** : `A`/`D` (déplacement, double-tap pour sprinter), `W` (saut/double saut), `S` (accroupi), `J` (léger/combo), `K` (lourd), `U` (spéciale), `I` (garde/parade), `L` (ultime), `Échap` (pause) — entièrement configurable.
-  - **Sony DualShock 4 / DualSense** : stick analogique + croix directionnelle, Croix (saut), Carré (léger), Triangle (lourd), Rond (spéciale), R2 (ultime), L1 (garde), Options (pause), détection automatique et vibrations haptiques.
+  - **Sony DualShock 4 / DualSense** : stick analogique + croix directionnelle, Croix (saut), Carré (attaque rapide), Triangle (attaque puissante), Rond (garde/contre), L1 (spéciale secondaire), R2 (ultime secondaire), Options (pause), détection automatique et vibrations haptiques.
 
 ## Architecture du projet
 
 ```text
 /src
   /core          Types, sauvegarde LocalStorage, profils qualité Android, chargeur d'assets
-  /characters    Données des 8 combattants, stats, frame data et dialogues Histoire
+  /characters    Données des 44 combattants, stats, frame data, profils de commandes et dialogues Histoire
   /animations    Générateur de spritesheets Chibi cel-shading (19 animations) et animateur UV
   /stages        6 arènes illustrées avec couches de parallaxe et particules atmosphériques
-  /combat        Moteur 60 Hz, collisions hitboxes/hurtboxes, parades, projectiles, KO, rounds
+  /combat        Moteur 60 Hz, ComboSystem par personnage, hitboxes/hurtboxes, parades, projectiles, KO, rounds
   /effects       Particules, arcs de lame, ondes de choc, speedlines, flash et camera shake
   /ai            IA tactique 3 niveaux (Facile, Normal, Difficile)
   /audio         Synthétiseur Web Audio API (SFX ninja/combat + musiques d'arène et menu)
@@ -61,3 +61,19 @@ npm run build
 # Servir le build de production avec Express (port 3000)
 npm start
 ```
+
+
+## Commandes universelles et combos par combattant
+
+| Touche | Action de base |
+|---|---|
+| □ Carré | Attaque rapide |
+| △ Triangle | Attaque puissante |
+| ○ Rond | Garde / contre |
+| ✕ Croix | Saut |
+
+Le moteur normalise les entrées clavier, tactile et manette dans ce vocabulaire. Chaque fiche de combattant reçoit un profil de commandes avec des séquences distinctes pour sa spéciale, son ultime, son contre, sa permutation, sa projection et, si disponible, sa transformation. Les coûts en énergie/jauge et les fenêtres temporelles sont évalués avant l'exécution. Les combinaisons ne sont pas des raccourcis globaux attachés définitivement à un bouton.
+
+## Vérifications automatisées
+
+Une GitHub Actions workflow exécute `npm ci`, `npm run lint`, `npm test` et `npm run build` sur les pull requests et les pushes. Les résultats doivent être consultés sur l'exécution Actions du commit concerné.

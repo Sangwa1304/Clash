@@ -361,15 +361,11 @@ export class UIManager {
             </svg>
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
-          <div class="touch-actions-grid">
-            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Attaque légère" title="Attaque légère">${this.getCombatIconSvg('light')}</button>
-            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Attaque lourde" title="Attaque lourde">${this.getCombatIconSvg('heavy')}</button>
-            <button class="touch-btn btn-spec" data-touch="special" type="button" aria-label="Technique spéciale" title="Spéciale">${this.getCombatIconSvg('special')}</button>
-            <button class="touch-btn btn-ult" data-touch="ultimate" type="button" aria-label="Attaque ultime" title="Ultime">${this.getCombatIconSvg('ultimate')}</button>
-            <button class="touch-btn" data-touch="jump" type="button" aria-label="Saut" title="Saut">${this.getCombatIconSvg('jump')}</button>
-            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Garde et Parade" title="Garde">${this.getCombatIconSvg('guard')}</button>
-            <button class="touch-btn btn-throw" data-touch="throw" type="button" aria-label="Projection" title="Projection">${this.getCombatIconSvg('throw')}</button>
-            <button class="touch-btn btn-tf" data-touch="transform" type="button" aria-label="Transformation" title="Transformation">${this.getCombatIconSvg('transform')}</button>
+          <div class="touch-actions-grid" aria-label="Commandes universelles de combat">
+            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Carré : attaque rapide" title="Carré — attaque rapide"><span aria-hidden="true">□</span></button>
+            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Triangle : attaque puissante" title="Triangle — attaque puissante"><span aria-hidden="true">△</span></button>
+            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Rond : garde et contre" title="Rond — garde et contre"><span aria-hidden="true">○</span></button>
+            <button class="touch-btn btn-jump" data-touch="jump" type="button" aria-label="Croix : saut" title="Croix — saut"><span aria-hidden="true">✕</span></button>
           </div>
         </div>
       </div>
@@ -412,7 +408,7 @@ export class UIManager {
       toast: this.root.querySelector('#controller-toast')!,
     };
 
-    // Bind virtual joystick & 8 multi-touch SVG arcade buttons
+    // Bind virtual joystick & four normalized PlayStation-style multi-touch buttons
     this.input.bindVirtualJoystick(this.root.querySelector('#virtual-joystick')!);
     this.root.querySelectorAll<HTMLElement>('[data-touch]').forEach((btn) => {
       const action = btn.dataset.touch as InputAction;
@@ -795,7 +791,7 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml(`Sélection du Combattant · ${this.pendingMode.toUpperCase()}`, 'menu')}
       <div class="select-layout">
-        <div>
+        <div class="fighter-list-scroll">
           <div class="fighter-grid">${tilesHtml}</div>
           ${
             this.pendingMode === 'quick' || this.pendingMode === 'training'
@@ -967,7 +963,7 @@ export class UIManager {
         const current = idx === this.modes.tournamentIndex;
         return `
         <div class="bracket-node ${cleared ? 'cleared' : current ? 'current' : ''}">
-          <div style="font-size:11px;color:var(--text-muted)">ÉTAPE ${idx + 1}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${m.roundName ?? `ÉTAPE ${idx + 1}`}</div>
           <img src="${this.bank.getPortraitUrl(opp)}" alt="${opp.name}" />
           <strong class="display-font" style="font-size:20px">${opp.name}</strong>
           <small style="color:var(--text-muted)">${stage.name}</small>
@@ -987,7 +983,7 @@ export class UIManager {
             <div>
               <h2 style="font-size:30px">ARBRE DU TOURNOI</h2>
               <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted)">
-                Remportez 4 duels consécutifs pour devenir champion et débloquer de nouveaux combattants.
+                Remportez ${this.modes.tournamentRoster.length} combats pour devenir champion et débloquer de nouveaux combattants.
               </p>
             </div>
             <select id="tourn-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
@@ -1264,7 +1260,9 @@ export class UIManager {
             )
             .join('')}
         </div>
-        ${bodyHtml}
+        <div class="settings-scroll">
+          ${bodyHtml}
+        </div>
       </div>
       ${this.controllerHintHtml(true)}
     `;

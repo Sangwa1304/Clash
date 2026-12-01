@@ -24,8 +24,8 @@ function makeMockFighter(id: string, universe: string, index: number): FighterCo
 }
 
 describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
-  it('registers all 8 original fighters cleanly and validates balance', () => {
-    expect(getFighterCount()).toBe(8);
+  it('registers the full roster and validates the original fighter sheets', () => {
+    expect(getFighterCount()).toBe(44);
     expect(characterRegistry.getUniverses()).toContain('original');
 
     for (const fighter of ORIGINAL_FIGHTERS) {
@@ -97,7 +97,7 @@ describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
     expect(reg.getUniverses().length).toBe(7);
     expect(reg.getByUniverse('original').length).toBe(8);
     expect(reg.getByUniverse('naruto').length).toBe(6);
-    expect(reg.getById('manga_hero_44').id).toBe('kaito'); // fallback to first registered when id missing
+    expect(() => reg.getById('unknown_fighter')).toThrow(/Unknown fighter id/);
     expect(reg.getById('manga_hero_36').id).toBe('manga_hero_36');
   });
 });

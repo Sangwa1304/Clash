@@ -374,6 +374,36 @@ h3,
   align-items: start;
 }
 
+/* Independently scroll long character and settings lists without moving the HUD. */
+.fighter-list-scroll {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  touch-action: pan-y;
+}
+
+.settings-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  touch-action: pan-y;
+  padding: 0 2px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .fighter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -889,7 +919,7 @@ h3,
   gap: 16px;
 }
 
-/* ANDROID PORTRAIT DECK & SVG COMBAT ICON CONTROLS */
+/* Landscape touch deck with four normalized PlayStation-style combat buttons */
 .touch-deck {
   display: none;
   flex-shrink: 0;
@@ -957,8 +987,8 @@ h3,
 
 .touch-actions-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(46px, 52px));
-  grid-template-rows: repeat(2, 48px);
+  grid-template-columns: repeat(2, minmax(54px, 62px));
+  grid-template-rows: repeat(2, 54px);
   gap: 6px;
   touch-action: none;
 }
@@ -979,12 +1009,10 @@ h3,
   transition: transform 0.08s, background-color 0.08s, border-color 0.08s;
 }
 
-.touch-btn svg {
-  width: 24px;
-  height: 24px;
-  display: block;
-  pointer-events: none;
-}
+ .touch-btn svg { width: 24px; height: 24px; display: block; pointer-events: none; }
+.touch-btn span { font-family: Arial, sans-serif; font-size: 34px; font-weight: 800; line-height: 1; pointer-events: none; }
+.touch-btn.btn-jump { background: rgba(16, 185, 129, 0.3); border-color: #6ee7b7; }
+
 
 .touch-btn.pressed {
   transform: scale(0.9);
@@ -1040,6 +1068,16 @@ h3,
   flex-direction: column;
   gap: 12px;
   overflow: hidden;
+}
+
+#screen-character_select .select-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+#screen-character_select .select-layout > .fighter-list-scroll {
+  min-height: 0;
 }
 
 .settings-tabs {
@@ -1254,6 +1292,14 @@ h3,
     min-height: 0;
     align-items: stretch;
   }
+  .fighter-list-scroll {
+    height: 100%;
+    min-height: 0;
+  }
+  .settings-scroll {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
   .fighter-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
@@ -1402,14 +1448,12 @@ h3,
     height: 38px;
   }
   .touch-actions-grid {
-    grid-template-columns: repeat(4, 44px);
-    grid-template-rows: repeat(2, 42px);
+    grid-template-columns: repeat(2, 48px);
+    grid-template-rows: repeat(2, 44px);
     gap: 5px;
   }
-  .touch-btn svg {
-    width: 20px;
-    height: 20px;
-  }
+  .touch-btn svg { width: 20px; height: 20px; }
+  .touch-btn span { font-size: 29px; }
 }
 
 /* Mobile-locked landscape styling (applies even on portrait phones CSS-rotated 90deg) */
@@ -1497,6 +1541,14 @@ h3,
   flex: 1;
   min-height: 0;
 }
+#app.mobile-locked .fighter-list-scroll {
+  height: 100%;
+  min-height: 0;
+}
+#app.mobile-locked .settings-scroll {
+  gap: 8px;
+  padding-bottom: 10px;
+}
 #app.mobile-locked .fighter-tile img {
   max-height: 54px;
 }
@@ -1580,8 +1632,8 @@ h3,
   height: 38px;
 }
 #app.mobile-locked .touch-actions-grid {
-  grid-template-columns: repeat(4, 44px);
-  grid-template-rows: repeat(2, 42px);
+  grid-template-columns: repeat(2, 48px);
+  grid-template-rows: repeat(2, 44px);
   gap: 5px;
 }
 #app.mobile-locked .touch-btn svg {

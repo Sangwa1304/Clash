@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SpriteAnimator, SpritesheetBank } from '../animations/spritesheetGenerator';
 import { AudioEngine } from '../audio/AudioEngine';
 import { inferWeaponCategory } from '../characters/registry';
+import { ComboSystem } from './ComboSystem';
 import {
   AnimationState,
   FighterConfig,
@@ -108,6 +109,7 @@ export class CombatEngine {
   private readonly vfx: VFXSystem;
   private readonly audio: AudioEngine;
   private readonly events: CombatEvents;
+  private readonly comboSystems: [ComboSystem, ComboSystem] = [new ComboSystem(), new ComboSystem()];
 
   public actors: [FighterActor, FighterActor] | null = null;
   private projectilePool: Projectile[] = [];
@@ -231,6 +233,8 @@ export class CombatEngine {
     const a1 = this.createActor(0, p1Config, -3.5, 1, cellSize);
     const a2 = this.createActor(1, p2Config, 3.5, -1, cellSize);
     this.actors = [a1, a2];
+    this.comboSystems[0].reset();
+    this.comboSystems[1].reset();
 
     this.startRound();
   }
@@ -593,6 +597,51 @@ export class CombatEngine {
   }
 
   private stepFighter(a: FighterActor, opp: FighterActor, input: InputState): void {
+    const resolution = this.comboSystems[a.index].update(
+      a.config.commandProfile?.combos ?? [], input, a.facing, a.energy, a.ult
+    );
+    if (resolution.matched) {
+      // A matched command owns this input frame; never also fire the base face-button move.
+      input.justLight = false;
+      input.justHeavy = false;
+      input.justGuard = false;
+      input.justJump = false;
+      input.guard = false;
+      input.jump = false;
+      if (resolution.action === 'special') {
+        input.justSpecial = true;
+        input.special = true;
+        this.announce(resolution.combo?.name.toUpperCase() ?? a.config.specialName.toUpperCase(), a.config.name, 28);
+      } else if (resolution.action === 'ultimate') {
+        input.justUltimate = true;
+        input.ultimate = true;
+      } else if (resolution.action === 'throw') {
+        input.justThrow = true;
+        input.throwBtn = true;
+      } else if (resolution.action === 'transform') {
+        input.justTransform = true;
+        input.transformBtn = true;
+      } else if (resolution.action === 'counter' && !resolution.blocked) {
+        a.energy = Math.max(0, a.energy - resolution.energyCost);
+        a.counterWindowFrames = Math.max(a.counterWindowFrames, 24);
+        a.invulnFrames = Math.max(a.invulnFrames, 3);
+        this.vfx.spawnShockwave(a.x, a.y + 1, 0xfacc15, 1.65);
+        this.audio.playSfx('parry');
+        this.announce('CONTRE PRÉPARÉ', a.config.name, 24);
+      } else if (resolution.action === 'permutation' && !resolution.blocked && a.grounded && !['hit', 'knockback', 'knockdown', 'getup'].includes(a.state)) {
+        a.energy = Math.max(0, a.energy - resolution.energyCost);
+        a.x = THREE.MathUtils.clamp(opp.x - a.facing * 1.35, -ARENA_HALF_WIDTH + 0.5, ARENA_HALF_WIDTH - 0.5);
+        a.facing = opp.x >= a.x ? 1 : -1;
+        a.invulnFrames = Math.max(a.invulnFrames, 12);
+        a.counterWindowFrames = Math.max(a.counterWindowFrames, 10);
+        a.vx = 0;
+        this.setActorState(a, 'special', true);
+        this.audio.playSfx('teleport');
+        this.vfx.spawnShockwave(a.x, a.y + 1, a.config.palette.hexPrimary, 2.0);
+        this.vfx.spawnHitSparks(a.x, a.y + 1, a.config.palette.hexAccent, 12, 6);
+        this.announce(resolution.combo?.name.toUpperCase() ?? 'PERMUTATION', a.config.name, 24);
+      }
+    }
     a.stateFrames++;
     if (a.invulnFrames > 0) a.invulnFrames--;
     if (a.counterWindowFrames > 0) a.counterWindowFrames--;

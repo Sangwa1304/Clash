@@ -11,9 +11,9 @@ import {
   TournamentBracketState,
 } from './types';
 
-export const SAVE_STORAGE_KEY = 'anime_clash_save_v3';
-export const LEGACY_STORAGE_KEYS = ['anime_clash_save_v2', 'anime_clash_save_v1'];
-export const CURRENT_SCHEMA_VERSION = 3;
+export const SAVE_STORAGE_KEY = 'anime_clash_save_v4';
+export const LEGACY_STORAGE_KEYS = ['anime_clash_save_v3', 'anime_clash_save_v2', 'anime_clash_save_v1'];
+export const CURRENT_SCHEMA_VERSION = 4;
 
 const VALID_STAGE_IDS: StageId[] = [
   'ninja_temple',
@@ -57,9 +57,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
     jump: 0,      // DualShock Cross
     light: 2,     // DualShock Square
     heavy: 3,     // DualShock Triangle
-    special: 1,   // DualShock Circle
-    ultimate: 7,  // DualShock R2
-    guard: 4,     // DualShock L1
+    special: 4,   // L1 is a secondary special shortcut
+    ultimate: 7,  // R2 is a secondary ultimate shortcut
+    guard: 1,     // DualShock Circle (normalized face-button layout)
     throw: 5,     // DualShock R1
     transform: 6, // DualShock L2
     pause: 9,     // DualShock Options
@@ -171,11 +171,11 @@ function sanitizeTournamentBracket(raw: unknown): TournamentBracketState | null 
         p1Id: slot.p1Id,
         p2Id: slot.p2Id,
         winnerId:
-          typeof slot.winnerId === 'string' && characterRegistry.has(slot.winnerId)
+          typeof slot.winnerId === 'string' && characterRegistry.has(slot.winnerId) && (slot.winnerId === slot.p1Id || slot.winnerId === slot.p2Id)
             ? slot.winnerId
             : null,
         arenaId: sanitizeStageId(slot.arenaId),
-        isPlayerMatch: Boolean(slot.isPlayerMatch),
+        isPlayerMatch: Boolean(slot.isPlayerMatch) && (slot.p1Id === candidate.playerId || slot.p2Id === candidate.playerId),
       });
     }
     rounds.push(cleanRound);
@@ -238,7 +238,16 @@ export class SaveSystem {
         : null;
     const tournamentActiveFighter = rawActive && tournamentRoster.length > 0 ? rawActive : null;
 
-    const sIn: Partial<GameSettings> = parsed.settings ?? {};
+    const sIn: Partial<GameSettings> = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
+    const rawKeys = (sIn.keyBindings && typeof sIn.keyBindings === 'object' ? sIn.keyBindings : {}) as Partial<GameSettings['keyBindings']>;
+    const rawPads = (sIn.gamepadBindings && typeof sIn.gamepadBindings === 'object' ? sIn.gamepadBindings : {}) as Partial<GameSettings['gamepadBindings']>;
+    // v3 used Circle=Special and L1=Guard. Migrate only that untouched default mapping.
+    const legacyFaceLayout = (parsed.schemaVersion ?? 0) < CURRENT_SCHEMA_VERSION && rawPads.guard === 4 && rawPads.special === 1;
+    const normalizedPads = legacyFaceLayout ? { ...rawPads, guard: 1, special: 4 } : rawPads;
+    const validKey = (value: unknown, fallback: string): string =>
+      typeof value === 'string' && value.trim().length > 0 && value.length <= 24 ? value.toLowerCase() : fallback;
+    const validButton = (value: unknown, fallback: number): number =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 31 ? value : fallback;
     const settings: GameSettings = {
       ...def.settings,
       ...sIn,
@@ -253,13 +262,34 @@ export class SaveSystem {
       quality: VALID_QUALITIES.includes(sIn.quality as QualityPreset)
         ? (sIn.quality as QualityPreset)
         : def.settings.quality,
+      showHitboxes: typeof sIn.showHitboxes === 'boolean' ? sIn.showHitboxes : def.settings.showHitboxes,
+      forceTouchControls: typeof sIn.forceTouchControls === 'boolean' ? sIn.forceTouchControls : def.settings.forceTouchControls,
+      portraitPreview: typeof sIn.portraitPreview === 'boolean' ? sIn.portraitPreview : def.settings.portraitPreview,
+      vibrationEnabled: typeof sIn.vibrationEnabled === 'boolean' ? sIn.vibrationEnabled : def.settings.vibrationEnabled,
       keyBindings: {
-        ...def.settings.keyBindings,
-        ...(sIn.keyBindings ?? {}),
+        left: validKey(rawKeys.left, def.settings.keyBindings.left),
+        right: validKey(rawKeys.right, def.settings.keyBindings.right),
+        jump: validKey(rawKeys.jump, def.settings.keyBindings.jump),
+        crouch: validKey(rawKeys.crouch, def.settings.keyBindings.crouch),
+        light: validKey(rawKeys.light, def.settings.keyBindings.light),
+        heavy: validKey(rawKeys.heavy, def.settings.keyBindings.heavy),
+        special: validKey(rawKeys.special, def.settings.keyBindings.special),
+        ultimate: validKey(rawKeys.ultimate, def.settings.keyBindings.ultimate),
+        guard: validKey(rawKeys.guard, def.settings.keyBindings.guard),
+        throw: validKey(rawKeys.throw, def.settings.keyBindings.throw),
+        transform: validKey(rawKeys.transform, def.settings.keyBindings.transform),
+        pause: validKey(rawKeys.pause, def.settings.keyBindings.pause),
       },
       gamepadBindings: {
-        ...def.settings.gamepadBindings,
-        ...(sIn.gamepadBindings ?? {}),
+        jump: validButton(rawPads.jump, def.settings.gamepadBindings.jump),
+        light: validButton(rawPads.light, def.settings.gamepadBindings.light),
+        heavy: validButton(rawPads.heavy, def.settings.gamepadBindings.heavy),
+        special: validButton(normalizedPads.special, def.settings.gamepadBindings.special),
+        ultimate: validButton(rawPads.ultimate, def.settings.gamepadBindings.ultimate),
+        guard: validButton(normalizedPads.guard, def.settings.gamepadBindings.guard),
+        throw: validButton(rawPads.throw, def.settings.gamepadBindings.throw),
+        transform: validButton(rawPads.transform, def.settings.gamepadBindings.transform),
+        pause: validButton(rawPads.pause, def.settings.gamepadBindings.pause),
       },
     };
 
