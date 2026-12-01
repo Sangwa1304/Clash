@@ -56,6 +56,9 @@ describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
       expect(playable.moves.special.damage).toBeGreaterThan(0);
       expect(playable.moves.ultimate.damage).toBeGreaterThan(0);
       expect(playable.specialVariants).toHaveLength(4);
+      expect(playable.specialCosts).toHaveLength(4);
+      expect(playable.resourceProfile?.name).toBe(authored.resource.name);
+      expect(playable.resourceProfile?.initial).toBe(authored.resource.initial);
       expect(playable.commandProfile?.combos.filter((combo) => combo.action === 'special')).toHaveLength(4);
       expect(playable.palette.hexPrimary).toBeGreaterThanOrEqual(0);
     }
