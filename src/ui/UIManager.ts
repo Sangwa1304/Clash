@@ -107,9 +107,11 @@ export class UIManager {
     p2Hp: HTMLElement;
     p2Trail: HTMLElement;
     p1Energy: HTMLElement;
+    p1ResourceLabel: HTMLElement;
     p1Ult: HTMLElement;
     p1Guard: HTMLElement;
     p2Energy: HTMLElement;
+    p2ResourceLabel: HTMLElement;
     p2Ult: HTMLElement;
     p2Guard: HTMLElement;
     p1Rounds: HTMLElement;
@@ -285,9 +287,9 @@ export class UIManager {
                   <div id="hud-p1-hp" class="hp-bar-fill" style="width:100%"></div>
                 </div>
                 <div class="sub-meters">
-                  <div class="meter-box"><div id="hud-p1-energy" class="meter-energy" style="width:25%"></div></div>
-                  <div class="meter-box"><div id="hud-p1-ult" class="meter-ult" style="width:0%"></div></div>
-                  <div class="meter-box meter-box-guard"><div id="hud-p1-guard" class="meter-guard" style="width:100%"></div></div>
+                  <div class="meter-column"><span id="hud-p1-resource-label" class="meter-caption">ÉNERGIE</span><div class="meter-box"><div id="hud-p1-energy" class="meter-energy" style="width:25%"></div></div></div>
+                  <div class="meter-column"><span class="meter-caption">ULTIME</span><div class="meter-box"><div id="hud-p1-ult" class="meter-ult" style="width:0%"></div></div></div>
+                  <div class="meter-column meter-box-guard"><span class="meter-caption">GARDE</span><div class="meter-box"><div id="hud-p1-guard" class="meter-guard" style="width:100%"></div></div></div>
                 </div>
               </div>
 
@@ -312,9 +314,9 @@ export class UIManager {
                   <div id="hud-p2-hp" class="hp-bar-fill" style="width:100%"></div>
                 </div>
                 <div class="sub-meters">
-                  <div class="meter-box"><div id="hud-p2-energy" class="meter-energy" style="width:25%"></div></div>
-                  <div class="meter-box"><div id="hud-p2-ult" class="meter-ult" style="width:0%"></div></div>
-                  <div class="meter-box meter-box-guard"><div id="hud-p2-guard" class="meter-guard" style="width:100%"></div></div>
+                  <div class="meter-column"><span id="hud-p2-resource-label" class="meter-caption">ÉNERGIE</span><div class="meter-box"><div id="hud-p2-energy" class="meter-energy" style="width:25%"></div></div></div>
+                  <div class="meter-column"><span class="meter-caption">ULTIME</span><div class="meter-box"><div id="hud-p2-ult" class="meter-ult" style="width:0%"></div></div></div>
+                  <div class="meter-column meter-box-guard"><span class="meter-caption">GARDE</span><div class="meter-box"><div id="hud-p2-guard" class="meter-guard" style="width:100%"></div></div></div>
                 </div>
               </div>
             </div>
@@ -385,9 +387,11 @@ export class UIManager {
       p2Hp: this.root.querySelector('#hud-p2-hp')!,
       p2Trail: this.root.querySelector('#hud-p2-trail')!,
       p1Energy: this.root.querySelector('#hud-p1-energy')!,
+      p1ResourceLabel: this.root.querySelector('#hud-p1-resource-label')!,
       p1Ult: this.root.querySelector('#hud-p1-ult')!,
       p1Guard: this.root.querySelector('#hud-p1-guard')!,
       p2Energy: this.root.querySelector('#hud-p2-energy')!,
+      p2ResourceLabel: this.root.querySelector('#hud-p2-resource-label')!,
       p2Ult: this.root.querySelector('#hud-p2-ult')!,
       p2Guard: this.root.querySelector('#hud-p2-guard')!,
       p1Rounds: this.root.querySelector('#hud-p1-rounds')!,
@@ -1746,6 +1750,10 @@ export class UIManager {
 
     this.hudRefs.p1Energy.style.width = `${p1.energy}%`;
     this.hudRefs.p2Energy.style.width = `${p2.energy}%`;
+    this.hudRefs.p1ResourceLabel.textContent = f1.resourceProfile?.name ?? 'ÉNERGIE';
+    this.hudRefs.p2ResourceLabel.textContent = f2.resourceProfile?.name ?? 'ÉNERGIE';
+    this.hudRefs.p1ResourceLabel.title = f1.resourceProfile?.mechanic ?? 'Jauge d’énergie';
+    this.hudRefs.p2ResourceLabel.title = f2.resourceProfile?.mechanic ?? 'Jauge d’énergie';
     this.hudRefs.p1Ult.style.width = `${p1.ult}%`;
     this.hudRefs.p2Ult.style.width = `${p2.ult}%`;
     this.hudRefs.p1Guard.style.width = `${p1.guardGauge}%`;
