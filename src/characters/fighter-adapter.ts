@@ -1,4 +1,5 @@
 import type { FighterConfig, MoveFrameData, WeaponType } from '../core/types';
+import { createFighterCommandProfile } from './registry';
 import type { FighterDefinition, MoveDefinition } from './combat-schema';
 
 const UNIVERSE_ALIASES: Record<string, string> = {
@@ -77,7 +78,7 @@ export function adaptFighterDefinition(
   const secondary = color(definition.visualIdentity.palette[1], template.palette.hexAccent);
   const transformed = definition.transformation;
 
-  return {
+  const adapted: FighterConfig = {
     ...template,
     id: definition.id,
     name: definition.name,
@@ -138,4 +139,6 @@ export function adaptFighterDefinition(
       victoryQuote: `« ${definition.signatureCombo} »`,
     },
   };
+  adapted.commandProfile = createFighterCommandProfile(adapted);
+  return adapted;
 }
