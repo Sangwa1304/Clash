@@ -112,6 +112,8 @@ export function adaptFighterDefinition(
     specialNames: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).name),
     specialVariants: [0, 1, 2, 3].map((index) => frameMove(find(`-sp${index + 1}`), template.moves.special)),
     specialCosts: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).resourceCost),
+    runAttacks: [frameMove(find('-run1'), template.moves.heavy), frameMove(find('-run2'), template.moves.heavy)],
+    groundAttacks: [frameMove(find('-ground1'), template.moves.heavy), frameMove(find('-ground2'), template.moves.special)],
     resourceProfile: { ...definition.resource },
     defenseProfile: { ...definition.defense },
     commandProfile: undefined,
