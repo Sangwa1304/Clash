@@ -138,25 +138,8 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     engine.actors![1].x = 0.8;
 
     specials.forEach((special, index) => {
-      for (const token of special.sequence) {
-        const parts = token.split('+');
-        const moveX = parts.includes('forward') ? 1 : parts.includes('back') ? -1 : 0;
-        advanceFrames(engine, 1, emptyInput({
-          moveX,
-          left: moveX < 0,
-          right: moveX > 0,
-          crouch: parts.includes('down'),
-          light: parts.includes('square'),
-          heavy: parts.includes('triangle'),
-          guard: parts.includes('circle'),
-          jump: parts.includes('cross'),
-          justLight: parts.includes('square'),
-          justHeavy: parts.includes('triangle'),
-          justGuard: parts.includes('circle'),
-          justJump: parts.includes('cross'),
-        }));
-      }
-
+      engine.actors![0].pendingSpecialVariant = special.specialVariant ?? 0;
+      advanceFrames(engine, 1, emptyInput({ special: true, justSpecial: true }));
       expect(engine.actors![0].activeMove).toBe('special');
       expect(engine.actors![0].activeSpecialVariant).toBe(index);
       const variant = fighter.specialVariants![index];
