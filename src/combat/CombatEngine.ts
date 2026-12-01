@@ -1170,11 +1170,11 @@ export class CombatEngine {
         move.blockstun,
         isFinalHit && (attacker.activeMove === 'heavy' || attacker.activeMove === 'ultimate' || Boolean(move.isLauncher)),
         attacker.activeMove === 'ultimate',
-        Boolean(move.isThrow)
+        Boolean(move.isThrow),
+        attacker.config.resourceProfile?.onHit ?? move.energyGain
       );
 
       if (hitSlot === 0) {
-        this.gainEnergy(attacker, attacker.config.resourceProfile?.onHit ?? move.energyGain);
         attacker.ult = Math.min(100, attacker.ult + move.ultGain);
       }
     }
@@ -1238,7 +1238,8 @@ export class CombatEngine {
           p.blockstun,
           p.isUltimate,
           p.isUltimate,
-          false
+          false,
+          attacker.config.resourceProfile?.onHit ?? 0
         );
         this.vfx.spawnHitSparks(p.x, p.y, p.colorHex, p.isUltimate ? 22 : 12, 8);
         if (p.isUltimate) this.vfx.spawnShockwave(p.x, p.y, p.colorHex, 3.8);
@@ -1265,7 +1266,8 @@ export class CombatEngine {
     blockstun: number,
     launchOrHeavy: boolean,
     isUltimate: boolean,
-    isThrow: boolean
+    isThrow: boolean,
+    attackerResourceGain = 0
   ): void {
     if (defender.invulnFrames > 0 || defender.state === 'knockdown') return;
 
@@ -1314,6 +1316,9 @@ export class CombatEngine {
       this.events.onDamageNumber(defender.x, defender.y + 2.2, Math.round(chip), 'GARDE');
       return;
     }
+
+    // Confirmed hits feed the attacker's fighter-specific resource profile (melee or projectile).
+    this.gainEnergy(attacker, attackerResourceGain);
 
     // Counter-hit detection (interrupting startup/active or parry riposte window)
     const defMove = defender.activeMove ? this.getMoveData(defender, defender.activeMove) : null;
