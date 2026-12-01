@@ -374,6 +374,36 @@ h3,
   align-items: start;
 }
 
+/* Independently scroll long character and settings lists without moving the HUD. */
+.fighter-list-scroll {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  touch-action: pan-y;
+}
+
+.settings-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  touch-action: pan-y;
+  padding: 0 2px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .fighter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1040,6 +1070,16 @@ h3,
   overflow: hidden;
 }
 
+#screen-character_select .select-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+#screen-character_select .select-layout > .fighter-list-scroll {
+  min-height: 0;
+}
+
 .settings-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1251,6 +1291,14 @@ h3,
     flex: 1;
     min-height: 0;
     align-items: stretch;
+  }
+  .fighter-list-scroll {
+    height: 100%;
+    min-height: 0;
+  }
+  .settings-scroll {
+    gap: 8px;
+    padding-bottom: 10px;
   }
   .fighter-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1492,6 +1540,14 @@ h3,
   gap: 12px;
   flex: 1;
   min-height: 0;
+}
+#app.mobile-locked .fighter-list-scroll {
+  height: 100%;
+  min-height: 0;
+}
+#app.mobile-locked .settings-scroll {
+  gap: 8px;
+  padding-bottom: 10px;
 }
 #app.mobile-locked .fighter-tile img {
   max-height: 54px;

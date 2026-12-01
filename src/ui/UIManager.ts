@@ -791,7 +791,7 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml(`Sélection du Combattant · ${this.pendingMode.toUpperCase()}`, 'menu')}
       <div class="select-layout">
-        <div>
+        <div class="fighter-list-scroll">
           <div class="fighter-grid">${tilesHtml}</div>
           ${
             this.pendingMode === 'quick' || this.pendingMode === 'training'
@@ -1260,7 +1260,9 @@ export class UIManager {
             )
             .join('')}
         </div>
-        ${bodyHtml}
+        <div class="settings-scroll">
+          ${bodyHtml}
+        </div>
       </div>
       ${this.controllerHintHtml(true)}
     `;
