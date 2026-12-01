@@ -419,6 +419,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
     const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    engine.setTrainingDummyMode('ai');
     const defender = engine.actors![1];
 
     advanceFrames(engine, 1, emptyInput(), emptyInput({ justGuard: true }));
@@ -431,6 +432,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
     const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
     engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    engine.setTrainingDummyMode('ai');
     const attacker = engine.actors![0];
     const defender = engine.actors![1];
     attacker.x = -0.55;
