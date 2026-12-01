@@ -60,7 +60,11 @@ fire a normal attack. The standard Special button continues to use the default f
 variant. Authored ultimate damage and timing are mapped from the separate ultimate
 specification rather than the zero-damage move placeholder. The renderer still uses the legacy
 procedural sprite pipeline: authored animation/VFX identifiers are metadata, not
-finished character-specific animation assets.
+finished character-specific animation assets. The two authored running attacks and two
+get-up/ground attacks are now mapped into dedicated runtime attack routes: while running,
+light/heavy selects run slot 1/2; during the get-up window, light/heavy selects ground
+slot 1/2. These routes use their own frame data and hitbox resolution rather than falling
+back to the generic light/heavy attacks.
 
 
 ## Live engine behavior and test coverage
