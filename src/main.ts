@@ -8,7 +8,7 @@ import { InputManager } from './controls/InputManager';
 import { AssetLoader } from './core/AssetLoader';
 import { QualityManager } from './core/QualityManager';
 import { SaveSystem } from './core/SaveSystem';
-import { FighterId, GameMode, StageId } from './core/types';
+import { FighterId, GameMode, InputState, StageId } from './core/types';
 import { VFXSystem } from './effects/VFXSystem';
 import { StageRenderer, getStageById } from './stages/stages';
 import { GameModesManager } from './tournament/GameModes';
@@ -233,13 +233,19 @@ async function startMatch(opts: { p1: FighterId; p2: FighterId; stage: StageId; 
 
   const stageCfg = getStageById(opts.stage);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  await stageRenderer.loadStage(stageCfg, profile.stageParticles, maxAniso);
+  const p1Cfg = getFighterById(opts.p1);
+  const p2Cfg = getFighterById(opts.p2);
+
+  await Promise.all([
+    stageRenderer.loadStage(stageCfg, profile.stageParticles, maxAniso),
+    spritesheetBank.preloadBatch([p1Cfg, p2Cfg], profile.spriteCellSize),
+  ]);
   audioEngine.playMusic(stageCfg.musicKey);
 
   const rounds = opts.mode === 'survival' ? 1 : s.roundsToWin;
   combatEngine.startMatch(
-    getFighterById(opts.p1),
-    getFighterById(opts.p2),
+    p1Cfg,
+    p2Cfg,
     opts.mode,
     profile.spriteCellSize,
     rounds,
@@ -336,16 +342,21 @@ function scheduleResize(): void {
 }
 
 new ResizeObserver(scheduleResize).observe(uiManager.viewportMount);
-window.addEventListener('resize', () => {
-  uiManager.updateTouchDeckVisibility();
+const handleViewportChange = () => {
+  uiManager.applyPortraitFrame();
   scheduleResize();
-});
+};
+window.addEventListener('resize', handleViewportChange);
+window.addEventListener('orientationchange', handleViewportChange);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     inputManager.clearAllInputs();
+    audioEngine.setMusicPaused(true);
     if (uiManager.getCurrentScreen() === 'combat' && combatEngine.phase === 'fight') {
       uiManager.togglePause(true);
     }
+  } else {
+    audioEngine.setMusicPaused(false);
   }
 });
 
@@ -373,6 +384,33 @@ function afterSoftwareDraw(cb: () => void): void {
   }
 }
 
+const NEUTRAL_INPUT: InputState = {
+  moveX: 0,
+  left: false,
+  right: false,
+  jump: false,
+  crouch: false,
+  guard: false,
+  light: false,
+  heavy: false,
+  special: false,
+  ultimate: false,
+  throwBtn: false,
+  transformBtn: false,
+  pause: false,
+  justJump: false,
+  justGuard: false,
+  justLight: false,
+  justHeavy: false,
+  justSpecial: false,
+  justUltimate: false,
+  justThrow: false,
+  justTransform: false,
+  justPause: false,
+  justDashLeft: false,
+  justDashRight: false,
+};
+
 function tick(): void {
   const now = performance.now();
   const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
@@ -380,31 +418,45 @@ function tick(): void {
   elapsedTotal += dt;
 
   if (uiManager.getCurrentScreen() === 'combat') {
-    const p1Input = inputManager.poll();
-    if (p1Input.justPause) {
-      uiManager.togglePause();
+    if (uiManager.isModalOpen()) {
+      const nav = inputManager.pollMenuNavigation();
+      uiManager.handleMenuNavigation(nav);
+
+      if (combatEngine.phase === 'match_over') {
+        combatEngine.update(dt, NEUTRAL_INPUT, NEUTRAL_INPUT);
+        vfxSystem.update(dt);
+        stageRenderer.update(dt, combatEngine.cameraX, elapsedTotal);
+      }
+    } else {
+      const p1Input = inputManager.poll();
+      if (p1Input.justPause) {
+        uiManager.togglePause();
+      } else {
+        const p2Input = combatEngine.actors
+          ? ai.computeInput(combatEngine.actors[1], combatEngine.actors[0], dt)
+          : p1Input;
+
+        combatEngine.update(dt, p1Input, p2Input);
+        vfxSystem.update(dt);
+        stageRenderer.update(dt, combatEngine.cameraX, elapsedTotal);
+
+        const shakeX = (Math.random() - 0.5) * vfxSystem.shakeAmount;
+        const shakeY = (Math.random() - 0.5) * vfxSystem.shakeAmount;
+        camera.position.x = combatEngine.cameraX + shakeX;
+        camera.position.y = CAMERA_BASE_Y + shakeY;
+        camera.zoom = combatEngine.cameraZoom;
+        camera.updateProjectionMatrix();
+
+        flashMesh.position.x = combatEngine.cameraX;
+        flashMesh.position.y = CAMERA_BASE_Y;
+        (flashMesh.material as THREE.MeshBasicMaterial).opacity = vfxSystem.flashAlpha;
+      }
     }
 
-    const p2Input = combatEngine.actors
-      ? ai.computeInput(combatEngine.actors[1], combatEngine.actors[0], dt)
-      : p1Input;
-
-    combatEngine.update(dt, p1Input, p2Input);
-    vfxSystem.update(dt);
-    stageRenderer.update(dt, combatEngine.cameraX, elapsedTotal);
-
-    const shakeX = (Math.random() - 0.5) * vfxSystem.shakeAmount;
-    const shakeY = (Math.random() - 0.5) * vfxSystem.shakeAmount;
-    camera.position.x = combatEngine.cameraX + shakeX;
-    camera.position.y = CAMERA_BASE_Y + shakeY;
-    camera.zoom = combatEngine.cameraZoom;
-    camera.updateProjectionMatrix();
-
-    flashMesh.position.x = combatEngine.cameraX;
-    flashMesh.position.y = CAMERA_BASE_Y;
-    (flashMesh.material as THREE.MeshBasicMaterial).opacity = vfxSystem.flashAlpha;
-
     renderer.render(scene, camera);
+  } else {
+    const nav = inputManager.pollMenuNavigation();
+    uiManager.handleMenuNavigation(nav);
   }
 
   if (qualityManager.isSoftwareGl) {

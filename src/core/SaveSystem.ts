@@ -1,3 +1,4 @@
+import { characterRegistry } from '../characters/roster';
 import { FighterId, GameSettings, SaveData } from './types';
 
 const STORAGE_KEY = 'anime_clash_save_v2';
@@ -24,6 +25,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
     special: 'u',
     ultimate: 'l',
     guard: 'i',
+    throw: 'e',
+    transform: 'q',
     pause: 'escape',
   },
   gamepadBindings: {
@@ -33,6 +36,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
     special: 1,   // DualShock Circle
     ultimate: 7,  // DualShock R2
     guard: 4,     // DualShock L1
+    throw: 5,     // DualShock R1
+    transform: 6, // DualShock L2
     pause: 9,     // DualShock Options
   },
 };
@@ -45,6 +50,7 @@ export function createDefaultSave(): SaveData {
     tournamentWins: 0,
     tournamentCurrentStage: 0,
     tournamentActiveFighter: null,
+    tournamentRoster: [],
     storyCompletedFighters: [],
     survivalBestStreak: 0,
     totalWins: 0,
@@ -63,7 +69,8 @@ export class SaveSystem {
 
   private load(): SaveData {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+      const raw = storage?.getItem(STORAGE_KEY);
       if (!raw) return createDefaultSave();
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const def = createDefaultSave();
@@ -73,6 +80,10 @@ export class SaveSystem {
         unlockedFighters: Array.from(
           new Set([...INITIAL_UNLOCKED, ...(parsed.unlockedFighters ?? [])])
         ),
+        tournamentRoster: Array.isArray(parsed.tournamentRoster) ? parsed.tournamentRoster : [],
+        storyCompletedFighters: Array.isArray(parsed.storyCompletedFighters)
+          ? parsed.storyCompletedFighters
+          : [],
         settings: {
           ...def.settings,
           ...(parsed.settings ?? {}),
@@ -93,7 +104,9 @@ export class SaveSystem {
 
   public save(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      }
     } catch {
       // Ignore storage quota errors in restricted environments
     }
@@ -124,8 +137,7 @@ export class SaveSystem {
   }
 
   public unlockAllFighters(): void {
-    const all: FighterId[] = ['kaito', 'ryuzen', 'akuma', 'hikari', 'kaze', 'yuki', 'tekko', 'shiori'];
-    this.data.unlockedFighters = all;
+    this.data.unlockedFighters = characterRegistry.getAll().map((f) => f.id);
     this.save();
   }
 

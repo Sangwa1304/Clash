@@ -35,7 +35,7 @@ export type ScreenId =
   | 'settings'
   | 'credits';
 
-export type FighterId =
+export type CoreFighterId =
   | 'kaito'
   | 'ryuzen'
   | 'akuma'
@@ -44,6 +44,11 @@ export type FighterId =
   | 'yuki'
   | 'tekko'
   | 'shiori';
+
+/**
+ * Open string identifier allowing the engine and registry to scale seamlessly to 44+ fighters.
+ */
+export type FighterId = string;
 
 export type StageId =
   | 'ninja_temple'
@@ -55,6 +60,20 @@ export type StageId =
 
 export type QualityPreset = 'auto' | 'low' | 'medium' | 'high';
 
+export type WeaponType =
+  | 'katana'
+  | 'gauntlets'
+  | 'claws'
+  | 'halberd'
+  | 'dual_blades'
+  | 'fans'
+  | 'hammer'
+  | 'sickles';
+
+export type WeaponCategory = 'blade' | 'fist' | 'heavy' | 'wind';
+
+export type MoveKey = 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | 'throw' | 'airAttack';
+
 export type InputAction =
   | 'left'
   | 'right'
@@ -65,6 +84,8 @@ export type InputAction =
   | 'special'
   | 'ultimate'
   | 'guard'
+  | 'throw'
+  | 'transform'
   | 'pause';
 
 export interface FighterPalette {
@@ -97,12 +118,41 @@ export interface MoveFrameData {
   lungeX?: number;
   energyGain: number;
   ultGain: number;
+  guardDamage?: number;
+  chipRatio?: number;
+  /** Exact local move frames (relative to move start) on which hits trigger for multi-hit moves */
+  hitFrames?: number[];
+  /** Formal cancel targets allowed on hit/active completion */
+  cancelInto?: MoveKey[];
   isProjectile?: boolean;
   isTeleport?: boolean;
   isBeam?: boolean;
   isArea?: boolean;
   isLauncher?: boolean;
+  isThrow?: boolean;
+  isAirAttack?: boolean;
   hasArmor?: boolean;
+  sfxOverride?: string;
+}
+
+export interface TransformationConfig {
+  name: string;
+  durationFrames: number;
+  energyCost: number;
+  damageMult: number;
+  speedMult: number;
+  defenseMult: number;
+  auraColorHex: number;
+  accentColor: string;
+}
+
+export interface FighterSpriteSource {
+  /** Optional external raster spritesheet URL matching the 8x9 grid layout */
+  sheetUrl?: string;
+  /** Optional external portrait URL */
+  portraitUrl?: string;
+  /** Optional custom cell size hint */
+  cellSize?: number;
 }
 
 export interface FighterStory {
@@ -118,6 +168,7 @@ export interface FighterConfig {
   name: string;
   title: string;
   element: string;
+  universe?: string;
   archetype: string;
   shortBio: string;
   maxHp: number;
@@ -134,16 +185,21 @@ export interface FighterConfig {
   specialDesc: string;
   ultimateName: string;
   ultimateDesc: string;
-  weaponType: 'katana' | 'gauntlets' | 'claws' | 'halberd' | 'dual_blades' | 'fans' | 'hammer' | 'sickles';
+  weaponType: WeaponType;
+  weaponCategory?: WeaponCategory;
   hairStyle: 'spiky' | 'swept' | 'wild' | 'ribbons' | 'ronin_hat' | 'bob' | 'visor' | 'twintails';
   accessory: 'headband' | 'pauldrons' | 'oni_mask' | 'wings' | 'scarf' | 'crystal' | 'armor' | 'bells';
   palette: FighterPalette;
+  spriteSource?: FighterSpriteSource;
+  transformation?: TransformationConfig;
   moves: {
     light: MoveFrameData;
     heavy: MoveFrameData;
     combo: MoveFrameData;
     special: MoveFrameData;
     ultimate: MoveFrameData;
+    throw?: MoveFrameData;
+    airAttack?: MoveFrameData;
   };
   story: FighterStory;
 }
@@ -176,13 +232,18 @@ export interface InputState {
   heavy: boolean;
   special: boolean;
   ultimate: boolean;
+  throwBtn?: boolean;
+  transformBtn?: boolean;
   pause: boolean;
-  // Just-pressed edge triggers
+  // Just-pressed edge triggers (with short frame buffer support)
   justJump: boolean;
+  justGuard?: boolean;
   justLight: boolean;
   justHeavy: boolean;
   justSpecial: boolean;
   justUltimate: boolean;
+  justThrow?: boolean;
+  justTransform?: boolean;
   justPause: boolean;
   justDashLeft: boolean;
   justDashRight: boolean;
@@ -202,6 +263,11 @@ export interface FighterRuntimeSnapshot {
   maxHp: number;
   energy: number;
   ult: number;
+  guardGauge: number;
+  guardBroken: boolean;
+  transformed: boolean;
+  transformName?: string;
+  transformRatio: number;
   comboCount: number;
   state: AnimationState;
   x: number;
@@ -223,17 +289,21 @@ export interface KeyBindings {
   special: string;
   ultimate: string;
   guard: string;
+  throw: string;
+  transform: string;
   pause: string;
 }
 
 export interface GamepadBindings {
-  jump: number;     // Cross = 0
-  light: number;    // Square = 2
-  heavy: number;    // Triangle = 3
-  special: number;  // Circle = 1
-  ultimate: number; // R2 = 7
-  guard: number;    // L1 = 4
-  pause: number;    // Options = 9
+  jump: number;      // Cross = 0
+  light: number;     // Square = 2
+  heavy: number;     // Triangle = 3
+  special: number;   // Circle = 1
+  ultimate: number;  // R2 = 7
+  guard: number;     // L1 = 4
+  throw: number;     // R1 = 5
+  transform: number; // L2 = 6
+  pause: number;     // Options = 9
 }
 
 export interface GameSettings {
@@ -252,11 +322,19 @@ export interface GameSettings {
   gamepadBindings: GamepadBindings;
 }
 
+export interface PersistedTournamentMatch {
+  stageIndex: number;
+  opponentId: FighterId;
+  arenaId: StageId;
+  rewardUnlock?: FighterId;
+}
+
 export interface SaveData {
   unlockedFighters: FighterId[];
   tournamentWins: number;
   tournamentCurrentStage: number;
   tournamentActiveFighter: FighterId | null;
+  tournamentRoster?: PersistedTournamentMatch[];
   storyCompletedFighters: FighterId[];
   survivalBestStreak: number;
   totalWins: number;

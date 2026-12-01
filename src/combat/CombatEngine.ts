@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SpriteAnimator, SpritesheetBank } from '../animations/spritesheetGenerator';
 import { AudioEngine } from '../audio/AudioEngine';
+import { inferWeaponCategory } from '../characters/registry';
 import {
   AnimationState,
   FighterConfig,
@@ -9,6 +10,7 @@ import {
   HitboxRect,
   InputState,
   MoveFrameData,
+  MoveKey,
 } from '../core/types';
 import { VFXSystem } from '../effects/VFXSystem';
 
@@ -17,6 +19,7 @@ export const ARENA_HALF_WIDTH = 9.0;
 const FIXED_STEP = 1 / 60;
 
 interface Projectile {
+  active: boolean;
   ownerIdx: 0 | 1;
   mesh: THREE.Mesh;
   x: number;
@@ -25,6 +28,7 @@ interface Projectile {
   vy: number;
   radius: number;
   damage: number;
+  guardDamage: number;
   knockbackX: number;
   knockbackY: number;
   hitstun: number;
@@ -51,15 +55,22 @@ export interface FighterActor {
   hp: number;
   energy: number;
   ult: number;
+  guardGauge: number;
+  guardBroken: boolean;
+  transformed: boolean;
+  transformFrames: number;
   roundsWon: number;
   state: AnimationState;
   stateFrames: number;
-  activeMove: 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | null;
-  moveHasHit: boolean;
+  activeMove: MoveKey | null;
+  triggeredHitSlots: Set<number>;
+  moveConnected: boolean;
   comboBuffer: boolean;
+  bufferedInput: { action: 'light' | 'heavy' | 'special' | 'ultimate' | 'throw' | 'transform' | 'jump'; ttl: number } | null;
   stunFrames: number;
   invulnFrames: number;
   guardFrames: number;
+  counterWindowFrames: number;
   crouching: boolean;
   hitFlash: number;
   comboHitsReceived: number;
@@ -81,6 +92,16 @@ export interface CombatEvents {
   onRumble: (intensity: number, durationMs: number) => void;
 }
 
+const MOVE_TO_ANIM: Record<MoveKey, AnimationState> = {
+  light: 'light',
+  heavy: 'heavy',
+  combo: 'combo',
+  special: 'special',
+  ultimate: 'ultimate',
+  throw: 'heavy',
+  airAttack: 'light',
+};
+
 export class CombatEngine {
   private readonly scene: THREE.Scene;
   private readonly bank: SpritesheetBank;
@@ -89,7 +110,8 @@ export class CombatEngine {
   private readonly events: CombatEvents;
 
   public actors: [FighterActor, FighterActor] | null = null;
-  private projectiles: Projectile[] = [];
+  private projectilePool: Projectile[] = [];
+  private readonly sharedProjGeo = new THREE.CircleGeometry(1, 18);
   private debugGroup = new THREE.Group();
   private showHitboxes = false;
 
@@ -104,6 +126,7 @@ export class CombatEngine {
   private hitstopFrames = 0;
   private slowMoTimer = 0;
   private slowMoFactor = 1;
+  private announcementFrames = 0;
 
   public phase: 'intro' | 'fight' | 'round_over' | 'match_over' | 'paused' = 'intro';
   private phaseTimer = 0;
@@ -125,6 +148,42 @@ export class CombatEngine {
     this.audio = audio;
     this.events = events;
     this.scene.add(this.debugGroup);
+    this.warmProjectilePool();
+  }
+
+  private warmProjectilePool(): void {
+    for (let i = 0; i < 10; i++) {
+      this.createProjectileSlot();
+    }
+  }
+
+  private createProjectileSlot(): Projectile {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const mesh = new THREE.Mesh(this.sharedProjGeo, mat);
+    mesh.visible = false;
+    mesh.position.z = 3.2;
+    this.scene.add(mesh);
+    const slot: Projectile = {
+      active: false,
+      ownerIdx: 0,
+      mesh,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 0.34,
+      damage: 15,
+      guardDamage: 20,
+      knockbackX: 5,
+      knockbackY: 2.5,
+      hitstun: 20,
+      blockstun: 10,
+      life: 0,
+      colorHex: 0xffffff,
+      isUltimate: false,
+    };
+    this.projectilePool.push(slot);
+    return slot;
   }
 
   public setShowHitboxes(enabled: boolean): void {
@@ -138,6 +197,10 @@ export class CombatEngine {
 
   public getTrainingDummyMode(): 'stand' | 'guard' | 'ai' {
     return this.trainingDummyMode;
+  }
+
+  public getActiveProjectileCount(): number {
+    return this.projectilePool.filter((p) => p.active).length;
   }
 
   public startMatch(
@@ -161,6 +224,7 @@ export class CombatEngine {
     this.hitstopFrames = 0;
     this.slowMoTimer = 0;
     this.slowMoFactor = 1;
+    this.announcementFrames = 0;
     this.cameraX = 0;
     this.cameraZoom = 1;
 
@@ -182,7 +246,7 @@ export class CombatEngine {
     a2.ult = 100;
     this.clearProjectiles();
     this.phase = 'fight';
-    this.events.onAnnouncement('ENTRAÎNEMENT', 'Réinitialisé');
+    this.announce('ENTRAÎNEMENT', 'Réinitialisé', 60);
   }
 
   private createActor(
@@ -199,8 +263,8 @@ export class CombatEngine {
 
     const spriteSize = 4.25;
     const geo = new THREE.PlaneGeometry(spriteSize, spriteSize);
-    // Shift geometry up so y=0 is right under the character's feet (groundY in cell is 0.88 from top -> 0.12 from bottom)
-    geo.translate(0, spriteSize * 0.38, 0);
+    // Align feet cleanly to GROUND_Y (spritesheet groundY = 0.91 -> 0.5 - 0.09 = 0.41)
+    geo.translate(0, spriteSize * 0.41, 0);
     const spriteMesh = new THREE.Mesh(geo, animator.getMaterial());
     spriteMesh.scale.x = facing;
     group.add(spriteMesh);
@@ -236,15 +300,22 @@ export class CombatEngine {
       hp: config.maxHp,
       energy: this.mode === 'training' ? 100 : 25,
       ult: this.mode === 'training' ? 100 : 0,
+      guardGauge: 100,
+      guardBroken: false,
+      transformed: false,
+      transformFrames: 0,
       roundsWon: 0,
       state: 'idle',
       stateFrames: 0,
       activeMove: null,
-      moveHasHit: false,
+      triggeredHitSlots: new Set(),
+      moveConnected: false,
       comboBuffer: false,
+      bufferedInput: null,
       stunFrames: 0,
       invulnFrames: 0,
       guardFrames: 0,
+      counterWindowFrames: 0,
       crouching: false,
       hitFlash: 0,
       comboHitsReceived: 0,
@@ -267,23 +338,36 @@ export class CombatEngine {
     a.grounded = true;
     a.jumpsLeft = a.config.doubleJump ? 2 : 1;
     a.hp = a.config.maxHp;
+    a.guardGauge = 100;
+    a.guardBroken = false;
+    a.transformed = false;
+    a.transformFrames = 0;
     a.state = 'idle';
     a.stateFrames = 0;
     a.activeMove = null;
-    a.moveHasHit = false;
+    a.triggeredHitSlots.clear();
+    a.moveConnected = false;
     a.comboBuffer = false;
+    a.bufferedInput = null;
     a.stunFrames = 0;
     a.invulnFrames = 0;
     a.guardFrames = 0;
+    a.counterWindowFrames = 0;
     a.crouching = false;
     a.hitFlash = 0;
     a.comboHitsReceived = 0;
     a.comboHitsDealt = 0;
     a.comboResetTimer = 0;
     a.dashTimer = 0;
+    a.animator.setTransformTint(null);
     a.animator.setState('idle', true);
     a.group.position.set(a.x, a.y, a.index === 0 ? 0.2 : 0.1);
     a.spriteMesh.scale.x = a.facing;
+  }
+
+  private announce(title: string, sub = '', durationFrames = 0): void {
+    this.announcementFrames = durationFrames;
+    this.events.onAnnouncement(title, sub);
   }
 
   private startRound(): void {
@@ -296,14 +380,14 @@ export class CombatEngine {
       this.actors[0].energy = 100;
       this.actors[0].ult = 100;
       this.phase = 'fight';
-      this.events.onAnnouncement('ENTRAÎNEMENT', 'Libre');
+      this.announce('ENTRAÎNEMENT', 'Libre', 75);
     } else {
       this.roundTimer = this.roundTimeMax;
       this.secondAccum = 0;
       this.phase = 'intro';
       this.phaseTimer = 1.45;
       this.audio.playSfx('round_start');
-      this.events.onAnnouncement(`ROUND ${this.round}`, 'PRÉPAREZ-VOUS');
+      this.announce(`ROUND ${this.round}`, 'PRÉPAREZ-VOUS');
     }
     this.emitHud();
   }
@@ -319,12 +403,13 @@ export class CombatEngine {
   public update(rawDt: number, p1Input: InputState, p2Input: InputState): void {
     if (!this.actors || this.phase === 'paused') return;
 
+    const clampedRaw = Math.min(0.05, Math.max(0, rawDt));
     if (this.slowMoTimer > 0) {
-      this.slowMoTimer -= rawDt;
+      this.slowMoTimer -= clampedRaw;
       if (this.slowMoTimer <= 0) this.slowMoFactor = 1;
     }
 
-    const dt = rawDt * this.slowMoFactor;
+    const dt = clampedRaw * this.slowMoFactor;
     this.accumulator += dt;
 
     while (this.accumulator >= FIXED_STEP) {
@@ -332,37 +417,58 @@ export class CombatEngine {
       this.accumulator -= FIXED_STEP;
     }
 
-    // Smoothly animate sprite UVs & visual camera tracking
+    // Freeze animation cleanly during hitstop; sync attack moves 1:1 to move frames
     const [a1, a2] = this.actors;
-    a1.animator.update(dt);
-    a2.animator.update(dt);
-    a1.animator.setHitFlash(a1.hitFlash);
-    a2.animator.setHitFlash(a2.hitFlash);
+    const isHitstopFrozen = this.hitstopFrames > 0;
+    this.syncActorAnimator(a1, dt, isHitstopFrozen);
+    this.syncActorAnimator(a2, dt, isHitstopFrozen);
 
     const midX = THREE.MathUtils.clamp((a1.x + a2.x) * 0.5, -3.4, 3.4);
-    this.cameraX = THREE.MathUtils.lerp(this.cameraX, midX, 1 - Math.exp(-8 * rawDt));
+    this.cameraX = THREE.MathUtils.lerp(this.cameraX, midX, 1 - Math.exp(-8 * clampedRaw));
 
     const dist = Math.abs(a1.x - a2.x);
     const targetZoom = THREE.MathUtils.clamp(1.08 - dist * 0.015 + this.vfx.zoomBoost, 0.88, 1.24);
-    this.cameraZoom = THREE.MathUtils.lerp(this.cameraZoom, targetZoom, 1 - Math.exp(-7 * rawDt));
+    this.cameraZoom = THREE.MathUtils.lerp(this.cameraZoom, targetZoom, 1 - Math.exp(-7 * clampedRaw));
 
     if (this.showHitboxes) {
       this.renderDebugBoxes();
     }
   }
 
+  private syncActorAnimator(a: FighterActor, dt: number, frozen: boolean): void {
+    if (a.activeMove) {
+      const move = this.getMoveData(a, a.activeMove);
+      const total = move.startup + move.active + move.recovery;
+      a.animator.syncToProgress(a.stateFrames / Math.max(1, total));
+    } else {
+      a.animator.update(dt, frozen);
+    }
+    a.animator.setHitFlash(a.hitFlash);
+  }
+
+  private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
+    return a.config.moves[key] ?? a.config.moves.light;
+  }
+
   private fixedTick(p1Input: InputState, p2Input: InputState): void {
     if (!this.actors) return;
     const [a1, a2] = this.actors;
 
+    if (this.announcementFrames > 0) {
+      this.announcementFrames--;
+      if (this.announcementFrames === 0 && this.phase === 'fight') {
+        this.events.onAnnouncement('');
+      }
+    }
+
     if (this.phase === 'intro') {
       this.phaseTimer -= FIXED_STEP;
       if (this.phaseTimer <= 0.4 && this.phaseTimer + FIXED_STEP > 0.4) {
-        this.events.onAnnouncement('FIGHT !');
+        this.announce('FIGHT !');
       }
       if (this.phaseTimer <= 0) {
         this.phase = 'fight';
-        this.events.onAnnouncement('');
+        this.announce('');
       }
       this.syncActorTransforms(a1);
       this.syncActorTransforms(a2);
@@ -394,12 +500,6 @@ export class CombatEngine {
       return;
     }
 
-    if (this.hitstopFrames > 0) {
-      this.hitstopFrames--;
-      return;
-    }
-
-    // Active Fight tick
     const effectiveP2: InputState =
       this.mode === 'training' && this.trainingDummyMode !== 'ai'
         ? {
@@ -413,17 +513,34 @@ export class CombatEngine {
             heavy: false,
             special: false,
             ultimate: false,
+            throwBtn: false,
+            transformBtn: false,
             pause: false,
             justJump: false,
+            justGuard: false,
             justLight: false,
             justHeavy: false,
             justSpecial: false,
             justUltimate: false,
+            justThrow: false,
+            justTransform: false,
             justPause: false,
             justDashLeft: false,
             justDashRight: false,
           }
         : p2Input;
+
+    if (this.hitstopFrames > 0) {
+      // Capture player button presses even during hitstop freeze so cancels never feel dropped
+      this.queueBufferedInput(a1, p1Input);
+      this.queueBufferedInput(a2, effectiveP2);
+      if (a1.activeMove === 'light' && p1Input.justLight) a1.comboBuffer = true;
+      if (a2.activeMove === 'light' && effectiveP2.justLight) a2.comboBuffer = true;
+      this.hitstopFrames--;
+      return;
+    }
+
+    // Active Fight tick
 
     this.stepFighter(a1, a2, p1Input);
     this.stepFighter(a2, a1, effectiveP2);
@@ -432,9 +549,13 @@ export class CombatEngine {
     this.resolveMeleeHits(a2, a1);
     this.stepProjectiles(a1, a2);
 
-    // Passive energy & training auto-regen
-    a1.energy = Math.min(100, a1.energy + 0.035);
-    a2.energy = Math.min(100, a2.energy + 0.035);
+    // Passive energy, guard gauge recovery & training auto-regen
+    for (const a of [a1, a2]) {
+      a.energy = Math.min(100, a.energy + 0.035);
+      if (a.state !== 'guard' && !a.guardBroken) {
+        a.guardGauge = Math.min(100, a.guardGauge + 0.22);
+      }
+    }
 
     if (this.mode === 'training') {
       if (a2.stunFrames === 0 && a2.state !== 'hit' && a2.state !== 'knockback') {
@@ -456,9 +577,25 @@ export class CombatEngine {
     this.emitHud();
   }
 
+  private queueBufferedInput(a: FighterActor, input: InputState): void {
+    if (a.bufferedInput) {
+      a.bufferedInput.ttl--;
+      if (a.bufferedInput.ttl <= 0) a.bufferedInput = null;
+    }
+
+    if (input.justUltimate) a.bufferedInput = { action: 'ultimate', ttl: 6 };
+    else if (input.justTransform) a.bufferedInput = { action: 'transform', ttl: 6 };
+    else if (input.justThrow) a.bufferedInput = { action: 'throw', ttl: 6 };
+    else if (input.justSpecial) a.bufferedInput = { action: 'special', ttl: 6 };
+    else if (input.justHeavy) a.bufferedInput = { action: 'heavy', ttl: 6 };
+    else if (input.justLight) a.bufferedInput = { action: 'light', ttl: 6 };
+    else if (input.justJump) a.bufferedInput = { action: 'jump', ttl: 5 };
+  }
+
   private stepFighter(a: FighterActor, opp: FighterActor, input: InputState): void {
     a.stateFrames++;
     if (a.invulnFrames > 0) a.invulnFrames--;
+    if (a.counterWindowFrames > 0) a.counterWindowFrames--;
     if (a.hitFlash > 0) a.hitFlash = Math.max(0, a.hitFlash - FIXED_STEP * 6);
     if (a.comboResetTimer > 0) {
       a.comboResetTimer--;
@@ -468,11 +605,26 @@ export class CombatEngine {
       }
     }
 
+    if (a.transformed) {
+      a.transformFrames--;
+      if (a.transformFrames % 24 === 0 && a.config.transformation) {
+        this.vfx.spawnHitSparks(a.x, a.y + 0.9, a.config.transformation.auraColorHex, 3, 2.8);
+      }
+      if (a.transformFrames <= 0) {
+        a.transformed = false;
+        a.animator.setTransformTint(null);
+      }
+    }
+
+    this.queueBufferedInput(a, input);
+
     // Stun / Knockback / Knockdown / Getup states
     if (a.state === 'hit') {
       a.stunFrames--;
       a.vx *= 0.86;
       if (a.stunFrames <= 0) {
+        a.guardBroken = false;
+        if (a.guardGauge <= 0) a.guardGauge = 60;
         this.setActorState(a, a.grounded ? 'idle' : 'fall');
       }
       this.applyPhysics(a);
@@ -521,7 +673,7 @@ export class CombatEngine {
 
     // Active Attack States
     if (a.activeMove) {
-      const move = a.config.moves[a.activeMove];
+      const move = this.getMoveData(a, a.activeMove);
       const total = move.startup + move.active + move.recovery;
 
       // Allow Light -> Combo buffer
@@ -533,8 +685,21 @@ export class CombatEngine {
         this.onMoveActiveStart(a, opp, a.activeMove, move);
       }
 
-      a.vx *= 0.85;
+      // Formal Cancel Routes once move has connected
+      if (a.moveConnected && move.cancelInto && a.stateFrames >= move.startup) {
+        const cancelled = this.tryCancelMove(a, opp, move.cancelInto, input);
+        if (cancelled) return;
+      }
+
+      a.vx *= a.activeMove === 'airAttack' ? 0.96 : 0.85;
       this.applyPhysics(a);
+
+      // Cancel airAttack cleanly on landing
+      if (a.activeMove === 'airAttack' && a.grounded) {
+        a.activeMove = null;
+        this.setActorState(a, 'landing');
+        return;
+      }
 
       if (a.activeMove === 'light' && a.comboBuffer && a.stateFrames >= move.startup + move.active) {
         a.comboBuffer = false;
@@ -554,8 +719,23 @@ export class CombatEngine {
       a.facing = opp.x >= a.x ? 1 : -1;
     }
 
+    // Transformation activation (uses buffered or direct input)
+    if (this.tryTriggerTransform(a, input)) {
+      this.applyPhysics(a);
+      return;
+    }
+
+    // Throw / Projection (beats guard!)
+    const wantsThrow = input.justThrow || a.bufferedInput?.action === 'throw';
+    if (wantsThrow && a.grounded) {
+      a.bufferedInput = null;
+      this.startAttack(a, opp, 'throw');
+      this.applyPhysics(a);
+      return;
+    }
+
     // Guarding
-    if (input.guard && a.grounded) {
+    if (input.guard && a.grounded && !a.guardBroken) {
       if (a.state !== 'guard') {
         a.guardFrames = 0;
       }
@@ -569,23 +749,35 @@ export class CombatEngine {
       a.guardFrames = 0;
     }
 
-    // Attack triggers
-    if (input.justUltimate && a.ult >= 100) {
+    // Aerial Attack
+    if (!a.grounded && (input.justLight || input.justHeavy)) {
+      this.startAttack(a, opp, 'airAttack');
+      this.applyPhysics(a);
+      return;
+    }
+
+    // Grounded Attack Triggers (with 6-frame input buffer consumption)
+    const buffered = a.bufferedInput?.action;
+    if ((input.justUltimate || buffered === 'ultimate') && a.ult >= 100) {
+      a.bufferedInput = null;
       this.startAttack(a, opp, 'ultimate');
       this.applyPhysics(a);
       return;
     }
-    if (input.justSpecial && a.energy >= 25) {
+    if ((input.justSpecial || buffered === 'special') && a.energy >= 25) {
+      a.bufferedInput = null;
       this.startAttack(a, opp, 'special');
       this.applyPhysics(a);
       return;
     }
-    if (input.justHeavy) {
+    if (input.justHeavy || buffered === 'heavy') {
+      a.bufferedInput = null;
       this.startAttack(a, opp, 'heavy');
       this.applyPhysics(a);
       return;
     }
-    if (input.justLight) {
+    if (input.justLight || buffered === 'light') {
+      a.bufferedInput = null;
       this.startAttack(a, opp, 'light');
       this.applyPhysics(a);
       return;
@@ -601,7 +793,8 @@ export class CombatEngine {
     }
 
     // Jump / Double jump
-    if (input.justJump && a.jumpsLeft > 0) {
+    if ((input.justJump || buffered === 'jump') && a.jumpsLeft > 0) {
+      a.bufferedInput = null;
       const wasGrounded = a.grounded;
       a.vy = a.config.jumpForce * (wasGrounded ? 1 : 0.9);
       a.grounded = false;
@@ -611,29 +804,23 @@ export class CombatEngine {
       this.vfx.spawnDustPuff(a.x, a.y, -a.facing, wasGrounded ? 6 : 4);
     }
 
-    // Horizontal Movement + Dash Detection
-    const now = performance.now();
+    // Horizontal Movement + Dash
     if (input.justDashLeft || input.justDashRight) {
       const dir = input.justDashRight ? 1 : -1;
       a.dashTimer = 18;
       a.lastDashDir = dir;
       this.audio.playSfx('dash');
       this.vfx.spawnDustPuff(a.x, a.y, -dir, 5);
-    } else if ((input.left || input.right) && Math.abs(input.moveX) > 0.2) {
-      const dir = input.moveX > 0 ? 1 : -1;
-      if (dir !== a.lastTapDir && now - a.lastTapTime < 220) {
-        // double-tap edge handled via InputManager justDash, keep smooth run
-      }
-      a.lastTapDir = dir;
-      a.lastTapTime = now;
     }
 
     const moveDir = Math.abs(input.moveX) > 0.15 ? input.moveX : input.right ? 1 : input.left ? -1 : 0;
     const isRunning = a.dashTimer > 0 || Math.abs(moveDir) > 0.85;
     if (a.dashTimer > 0) a.dashTimer--;
 
+    const speedMult = a.transformed && a.config.transformation ? a.config.transformation.speedMult : 1;
+
     if (Math.abs(moveDir) > 0.1) {
-      const speed = isRunning ? a.config.runSpeed : a.config.walkSpeed;
+      const speed = (isRunning ? a.config.runSpeed : a.config.walkSpeed) * speedMult;
       a.vx = moveDir * speed;
       if (a.grounded) {
         this.setActorState(a, isRunning ? 'run' : 'walk');
@@ -657,16 +844,67 @@ export class CombatEngine {
     }
   }
 
-  private startAttack(
+  private tryTriggerTransform(a: FighterActor, input: InputState): boolean {
+    const tf = a.config.transformation;
+    if (!tf || a.transformed || !a.grounded) return false;
+    const wantsTf = input.justTransform || a.bufferedInput?.action === 'transform';
+    if (!wantsTf) return false;
+    if (a.energy < tf.energyCost && this.mode !== 'training') return false;
+
+    a.bufferedInput = null;
+    if (this.mode !== 'training') {
+      a.energy = Math.max(0, a.energy - tf.energyCost);
+    }
+    a.transformed = true;
+    a.transformFrames = tf.durationFrames;
+    a.invulnFrames = 18;
+    a.animator.setTransformTint(tf.auraColorHex);
+    this.audio.playSfx('transform');
+    this.vfx.spawnUltimateBurst(a.x, a.y + 1.0, tf.auraColorHex);
+    this.announce(tf.name.toUpperCase(), a.config.name, 65);
+    return true;
+  }
+
+  private tryCancelMove(
     a: FighterActor,
     opp: FighterActor,
-    moveKey: 'light' | 'heavy' | 'combo' | 'special' | 'ultimate'
-  ): void {
+    cancelInto: MoveKey[],
+    input: InputState
+  ): boolean {
+    const buf = a.bufferedInput?.action;
+    if (cancelInto.includes('ultimate') && (input.justUltimate || buf === 'ultimate') && a.ult >= 100) {
+      a.bufferedInput = null;
+      this.startAttack(a, opp, 'ultimate');
+      return true;
+    }
+    if (cancelInto.includes('special') && (input.justSpecial || buf === 'special') && a.energy >= 25) {
+      a.bufferedInput = null;
+      this.startAttack(a, opp, 'special');
+      return true;
+    }
+    if (cancelInto.includes('heavy') && (input.justHeavy || buf === 'heavy') && a.activeMove !== 'heavy') {
+      a.bufferedInput = null;
+      this.startAttack(a, opp, 'heavy');
+      return true;
+    }
+    if (cancelInto.includes('combo') && (input.justLight || buf === 'light') && a.activeMove === 'light') {
+      a.bufferedInput = null;
+      a.comboBuffer = false;
+      this.startAttack(a, opp, 'combo');
+      return true;
+    }
+    return false;
+  }
+
+  private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey): void {
     a.facing = opp.x >= a.x ? 1 : -1;
     a.activeMove = moveKey;
-    a.moveHasHit = false;
+    a.triggeredHitSlots.clear();
+    a.moveConnected = false;
     a.comboBuffer = false;
-    this.setActorState(a, moveKey, true);
+    this.setActorState(a, MOVE_TO_ANIM[moveKey], true);
+
+    const weaponCat = a.config.weaponCategory ?? inferWeaponCategory(a.config.weaponType);
 
     if (moveKey === 'special') {
       a.energy = Math.max(0, a.energy - 25);
@@ -679,26 +917,25 @@ export class CombatEngine {
       this.slowMoFactor = 0.28;
       this.audio.playSfx('ultimate');
       this.vfx.spawnUltimateBurst(a.x, a.y + 1.1, a.config.palette.hexPrimary);
-      this.events.onAnnouncement(`${a.config.ultimateName.toUpperCase()} !`, a.config.name);
-      setTimeout(() => {
-        if (this.phase === 'fight') this.events.onAnnouncement('');
-      }, 950);
+      this.announce(`${a.config.ultimateName.toUpperCase()} !`, a.config.name, 58);
+    } else if (moveKey === 'throw') {
+      this.audio.playSfx('dash');
     } else {
-      this.audio.playSfx('sword_slash');
+      this.audio.playWeaponSfx(weaponCat, moveKey === 'heavy');
     }
   }
 
   private onMoveActiveStart(
     a: FighterActor,
     opp: FighterActor,
-    moveKey: 'light' | 'heavy' | 'combo' | 'special' | 'ultimate',
+    moveKey: MoveKey,
     move: MoveFrameData
   ): void {
     if (move.lungeX) {
       a.vx = a.facing * move.lungeX * 14;
     }
 
-    if (moveKey === 'light' || moveKey === 'heavy' || moveKey === 'combo') {
+    if (moveKey === 'light' || moveKey === 'heavy' || moveKey === 'combo' || moveKey === 'airAttack') {
       this.vfx.spawnSlashArc(
         a.x,
         a.y + move.offsetY,
@@ -711,7 +948,11 @@ export class CombatEngine {
     if (move.isTeleport) {
       this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.palette.hexPrimary, 2.0);
       this.audio.playSfx('teleport');
-      const targetX = THREE.MathUtils.clamp(opp.x + a.facing * 1.35, -ARENA_HALF_WIDTH + 0.5, ARENA_HALF_WIDTH - 0.5);
+      const targetX = THREE.MathUtils.clamp(
+        opp.x + a.facing * 1.35,
+        -ARENA_HALF_WIDTH + 0.5,
+        ARENA_HALF_WIDTH - 0.5
+      );
       a.x = targetX;
       a.facing = opp.x >= a.x ? 1 : -1;
       this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexPrimary, 10, 6);
@@ -720,9 +961,10 @@ export class CombatEngine {
     if (move.isProjectile) {
       this.spawnProjectile(a, move, moveKey === 'ultimate');
     } else if (move.isBeam) {
-      this.audio.playSfx('explosion');
-      this.vfx.spawnShockwave(a.x + a.facing * 2.5, a.y + 1.1, a.config.palette.hexAccent, 3.8);
-      this.vfx.spawnHitSparks(a.x + a.facing * 3.5, a.y + 1.1, 0xffffff, 20, 9);
+      this.audio.playSfx('beam');
+      this.vfx.spawnBeam(a.x, a.y + move.offsetY, a.facing, move.rangeX, a.config.palette.hexPrimary);
+      this.vfx.spawnShockwave(a.x + a.facing * 1.2, a.y + move.offsetY, a.config.palette.hexAccent, 3.2);
+      this.vfx.spawnHitSparks(a.x + a.facing * 3.5, a.y + move.offsetY, 0xffffff, 20, 9);
     } else if (move.isArea) {
       const sfx =
         a.config.element === 'Foudre'
@@ -740,46 +982,63 @@ export class CombatEngine {
     const colorHex = a.config.palette.hexPrimary;
     const isSpread = a.config.id === 'yuki' && !isUltimate;
     const angles = isSpread ? [-0.14, 0, 0.14] : [0];
+    const dmgMult = a.transformed && a.config.transformation ? a.config.transformation.damageMult : 1;
 
     this.audio.playSfx(a.config.element === 'Feu' ? 'fire' : 'projectile');
 
     for (const ang of angles) {
+      const slot = this.projectilePool.find((p) => !p.active) ?? this.createProjectileSlot();
       const radius = isUltimate ? 0.58 : isSpread ? 0.22 : 0.34;
-      const geo = new THREE.CircleGeometry(radius, 18);
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-      const mesh = new THREE.Mesh(geo, mat);
       const startX = a.x + a.facing * 0.95;
       const startY = a.y + 1.05;
-      mesh.position.set(startX, startY, 3.2);
-      this.scene.add(mesh);
-
       const speed = isUltimate ? 15.5 : 11.2;
-      this.projectiles.push({
-        ownerIdx: a.index,
-        mesh,
-        x: startX,
-        y: startY,
-        vx: Math.cos(ang) * a.facing * speed,
-        vy: Math.sin(ang) * speed,
-        radius,
-        damage: isSpread ? move.damage / 2.2 : move.damage,
-        knockbackX: move.knockbackX,
-        knockbackY: move.knockbackY,
-        hitstun: move.hitstun,
-        blockstun: move.blockstun,
-        life: 1.8,
-        colorHex,
-        isUltimate,
-      });
+
+      (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
+      slot.mesh.scale.setScalar(radius);
+      slot.mesh.position.set(startX, startY, 3.2);
+      slot.mesh.visible = true;
+
+      slot.active = true;
+      slot.ownerIdx = a.index;
+      slot.x = startX;
+      slot.y = startY;
+      slot.vx = Math.cos(ang) * a.facing * speed;
+      slot.vy = Math.sin(ang) * speed;
+      slot.radius = radius;
+      slot.damage = (isSpread ? move.damage / 2.2 : move.damage) * dmgMult;
+      slot.guardDamage = move.guardDamage ?? 20;
+      slot.knockbackX = move.knockbackX;
+      slot.knockbackY = move.knockbackY;
+      slot.hitstun = move.hitstun;
+      slot.blockstun = move.blockstun;
+      slot.life = 1.8;
+      slot.colorHex = colorHex;
+      slot.isUltimate = isUltimate;
     }
   }
 
   private resolveMeleeHits(attacker: FighterActor, defender: FighterActor): void {
-    if (!attacker.activeMove || attacker.moveHasHit) return;
-    const move = attacker.config.moves[attacker.activeMove];
+    if (!attacker.activeMove) return;
+    const move = this.getMoveData(attacker, attacker.activeMove);
     if (move.isProjectile) return;
 
     if (attacker.stateFrames < move.startup || attacker.stateFrames >= move.startup + move.active) {
+      return;
+    }
+
+    // Multi-hit hitFrames resolution
+    let hitSlot = 0;
+    if (move.hitFrames && move.hitFrames.length > 0) {
+      let matchedSlot = -1;
+      for (let idx = 0; idx < move.hitFrames.length; idx++) {
+        if (attacker.stateFrames >= move.hitFrames[idx] && !attacker.triggeredHitSlots.has(idx)) {
+          matchedSlot = idx;
+          break;
+        }
+      }
+      if (matchedSlot === -1) return;
+      hitSlot = matchedSlot;
+    } else if (attacker.triggeredHitSlots.has(0)) {
       return;
     }
 
@@ -787,27 +1046,66 @@ export class CombatEngine {
     const hurtbox = this.getHurtbox(defender);
 
     if (this.rectsOverlap(hitbox, hurtbox)) {
-      attacker.moveHasHit = true;
+      attacker.triggeredHitSlots.add(hitSlot);
+      attacker.moveConnected = true;
+
+      const hitCount = move.hitFrames?.length ?? 1;
+      const isFinalHit = hitSlot === hitCount - 1;
+      const perHitDamage = move.damage / hitCount;
+      const perHitGuardDmg = (move.guardDamage ?? 16) / hitCount;
+
       this.applyHit(
         attacker,
         defender,
-        move.damage,
-        move.knockbackX,
-        move.knockbackY,
+        perHitDamage,
+        perHitGuardDmg,
+        isFinalHit ? move.knockbackX : move.knockbackX * 0.25,
+        isFinalHit ? move.knockbackY : 0.8,
         move.hitstun,
         move.blockstun,
-        attacker.activeMove === 'heavy' || attacker.activeMove === 'ultimate' || Boolean(move.isLauncher),
-        attacker.activeMove === 'ultimate'
+        isFinalHit && (attacker.activeMove === 'heavy' || attacker.activeMove === 'ultimate' || Boolean(move.isLauncher)),
+        attacker.activeMove === 'ultimate',
+        Boolean(move.isThrow)
       );
-      attacker.energy = Math.min(100, attacker.energy + move.energyGain);
-      attacker.ult = Math.min(100, attacker.ult + move.ultGain);
+
+      if (hitSlot === 0) {
+        attacker.energy = Math.min(100, attacker.energy + move.energyGain);
+        attacker.ult = Math.min(100, attacker.ult + move.ultGain);
+      }
     }
   }
 
   private stepProjectiles(a1: FighterActor, a2: FighterActor): void {
     const actors = [a1, a2];
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
+
+    // Projectile-vs-Projectile Clash
+    for (let i = 0; i < this.projectilePool.length; i++) {
+      const p1 = this.projectilePool[i];
+      if (!p1.active) continue;
+      for (let j = i + 1; j < this.projectilePool.length; j++) {
+        const p2 = this.projectilePool[j];
+        if (!p2.active || p1.ownerIdx === p2.ownerIdx) continue;
+        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        if (dist <= p1.radius + p2.radius) {
+          const midX = (p1.x + p2.x) * 0.5;
+          const midY = (p1.y + p2.y) * 0.5;
+          this.vfx.spawnHitSparks(midX, midY, 0xffffff, 14, 7.5);
+          this.vfx.spawnShockwave(midX, midY, 0xfacc15, 2.2);
+          this.audio.playSfx('parry');
+          if (!p1.isUltimate || p2.isUltimate) {
+            p1.active = false;
+            p1.mesh.visible = false;
+          }
+          if (!p2.isUltimate || p1.isUltimate) {
+            p2.active = false;
+            p2.mesh.visible = false;
+          }
+        }
+      }
+    }
+
+    for (const p of this.projectilePool) {
+      if (!p.active) continue;
       p.x += p.vx * FIXED_STEP;
       p.y += p.vy * FIXED_STEP;
       p.life -= FIXED_STEP;
@@ -828,21 +1126,25 @@ export class CombatEngine {
           attacker,
           defender,
           p.damage,
+          p.guardDamage,
           p.knockbackX,
           p.knockbackY,
           p.hitstun,
           p.blockstun,
           p.isUltimate,
-          p.isUltimate
+          p.isUltimate,
+          false
         );
         this.vfx.spawnHitSparks(p.x, p.y, p.colorHex, p.isUltimate ? 22 : 12, 8);
         if (p.isUltimate) this.vfx.spawnShockwave(p.x, p.y, p.colorHex, 3.8);
-        this.removeProjectile(i);
+        p.active = false;
+        p.mesh.visible = false;
         continue;
       }
 
       if (p.life <= 0 || Math.abs(p.x) > ARENA_HALF_WIDTH + 3.5) {
-        this.removeProjectile(i);
+        p.active = false;
+        p.mesh.visible = false;
       }
     }
   }
@@ -851,44 +1153,77 @@ export class CombatEngine {
     attacker: FighterActor,
     defender: FighterActor,
     rawDamage: number,
+    guardDamage: number,
     kbX: number,
     kbY: number,
     hitstun: number,
     blockstun: number,
     launchOrHeavy: boolean,
-    isUltimate: boolean
+    isUltimate: boolean,
+    isThrow: boolean
   ): void {
     if (defender.invulnFrames > 0 || defender.state === 'knockdown') return;
 
     const pushDir = attacker.x <= defender.x ? 1 : -1;
-    const isGuarding = defender.state === 'guard' && defender.facing !== pushDir;
+    const isGuarding = !isThrow && defender.state === 'guard' && defender.facing !== pushDir && !defender.guardBroken;
 
     if (isGuarding) {
       const isParry = defender.guardFrames <= 8;
-      const chip = isParry ? 0 : rawDamage * 0.18;
+      if (isParry) {
+        defender.counterWindowFrames = 24;
+        defender.vx = pushDir * kbX * 0.35;
+        defender.stunFrames = 2;
+        defender.energy = Math.min(100, defender.energy + 18);
+        this.hitstopFrames = 5;
+        this.audio.playSfx('parry');
+        this.vfx.spawnShockwave(defender.x + defender.facing * 0.4, defender.y + 1.0, 0xfacc15, 1.8);
+        this.events.onDamageNumber(defender.x, defender.y + 2.2, 0, 'PARADE !');
+        return;
+      }
+
+      const chip = rawDamage * 0.18;
       defender.hp = Math.max(1, defender.hp - chip);
-      defender.vx = pushDir * kbX * (isParry ? 0.4 : 0.7);
-      defender.stunFrames = isParry ? 2 : blockstun;
-      defender.energy = Math.min(100, defender.energy + (isParry ? 18 : 6));
-      this.hitstopFrames = isParry ? 5 : 2;
-      this.audio.playSfx(isParry ? 'parry' : 'block');
-      this.vfx.spawnShockwave(defender.x + defender.facing * 0.4, defender.y + 1.0, isParry ? 0xfacc15 : 0x94a3b8, 1.5);
-      this.events.onDamageNumber(
-        defender.x,
-        defender.y + 2.2,
-        Math.round(chip),
-        isParry ? 'PARADE !' : 'GARDE'
-      );
+      defender.guardGauge = Math.max(0, defender.guardGauge - guardDamage);
+      defender.vx = pushDir * kbX * 0.7;
+      defender.energy = Math.min(100, defender.energy + 6);
+
+      if (defender.guardGauge <= 0) {
+        // Guard Break!
+        defender.guardBroken = true;
+        defender.stunFrames = 36;
+        defender.hitFlash = 1;
+        this.setActorState(defender, 'hit', true);
+        this.hitstopFrames = 7;
+        this.audio.playSfx('guard_break');
+        this.vfx.spawnShockwave(defender.x, defender.y + 1.0, 0xef4444, 2.8);
+        this.events.onDamageNumber(defender.x, defender.y + 2.3, Math.round(chip), 'BRISE-GARDE !');
+        return;
+      }
+
+      defender.stunFrames = blockstun;
+      this.hitstopFrames = 2;
+      this.audio.playSfx('block');
+      this.vfx.spawnShockwave(defender.x + defender.facing * 0.4, defender.y + 1.0, 0x94a3b8, 1.5);
+      this.events.onDamageNumber(defender.x, defender.y + 2.2, Math.round(chip), 'GARDE');
       return;
     }
 
-    // Combo damage scaling (keeps long combos fair)
-    const scale = Math.max(0.45, 1 - defender.comboHitsReceived * 0.08);
-    const dmg = rawDamage * scale;
+    // Counter-hit detection (interrupting startup/active or parry riposte window)
+    const defMove = defender.activeMove ? this.getMoveData(defender, defender.activeMove) : null;
+    const defenderInAttackFrames =
+      Boolean(defMove) && defender.stateFrames < defMove!.startup + defMove!.active;
+    const isCounterHit = defenderInAttackFrames || attacker.counterWindowFrames > 0;
+    if (attacker.counterWindowFrames > 0) attacker.counterWindowFrames = 0;
 
-    // Hyper-armor check (Tekko/Akuma heavy/special)
-    const activeData = defender.activeMove ? defender.config.moves[defender.activeMove] : null;
-    const hasArmor = Boolean(activeData?.hasArmor) && !isUltimate;
+    // Transformation attack & defense modifiers + combo scaling
+    const atkMult = attacker.transformed && attacker.config.transformation ? attacker.config.transformation.damageMult : 1;
+    const defMult = defender.transformed && defender.config.transformation ? defender.config.transformation.defenseMult : 1;
+    const counterMult = isCounterHit ? 1.25 : 1;
+    const scale = Math.max(0.45, 1 - defender.comboHitsReceived * 0.08);
+    const dmg = rawDamage * atkMult * defMult * counterMult * scale;
+
+    // Hyper-armor check (beaten by Ultimate & Throws)
+    const hasArmor = Boolean(defMove?.hasArmor) && !isUltimate && !isThrow;
 
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.hitFlash = 1;
@@ -901,38 +1236,56 @@ export class CombatEngine {
     defender.comboResetTimer = 75;
     attacker.comboResetTimer = 75;
 
-    this.events.onDamageNumber(
-      defender.x,
-      defender.y + 2.2,
-      Math.round(dmg),
-      attacker.comboHitsDealt >= 2 ? `${attacker.comboHitsDealt} HITS` : undefined
-    );
+    const popLabel = isThrow
+      ? 'PROJECTION !'
+      : isCounterHit
+      ? 'CONTRE !'
+      : attacker.comboHitsDealt >= 2
+      ? `${attacker.comboHitsDealt} HITS`
+      : undefined;
+
+    this.events.onDamageNumber(defender.x, defender.y + 2.2, Math.round(dmg), popLabel);
 
     if (!hasArmor) {
       defender.activeMove = null;
-      const weightInv = 1 / defender.config.weight;
+      const weightInv = isThrow ? 1 : 1 / defender.config.weight;
+      const effectiveHitstun = hitstun + (isCounterHit ? 4 : 0);
       defender.vx = pushDir * kbX * weightInv;
-      if (launchOrHeavy || kbY >= 3.2 || !defender.grounded) {
+      if (launchOrHeavy || isThrow || kbY >= 3.2 || !defender.grounded) {
         defender.vy = Math.max(defender.vy, kbY * weightInv);
         defender.grounded = false;
-        defender.stunFrames = Math.max(hitstun, 24);
+        defender.stunFrames = Math.max(effectiveHitstun, 24);
         this.setActorState(defender, 'knockback', true);
       } else {
-        defender.stunFrames = hitstun;
+        defender.stunFrames = effectiveHitstun;
         this.setActorState(defender, 'hit', true);
       }
     }
 
-    this.hitstopFrames = isUltimate ? 9 : launchOrHeavy ? 5 : 2;
-    this.audio.playSfx(isUltimate ? 'explosion' : launchOrHeavy ? 'heavy_hit' : 'light_hit');
+    this.hitstopFrames = isUltimate ? 9 : isThrow || isCounterHit || launchOrHeavy ? 5 : 2;
+    this.audio.playSfx(
+      isUltimate
+        ? 'explosion'
+        : isThrow
+        ? 'throw'
+        : isCounterHit
+        ? 'counter'
+        : launchOrHeavy
+        ? 'heavy_hit'
+        : 'light_hit'
+    );
     this.vfx.spawnHitSparks(
       defender.x,
       defender.y + 1.05,
-      attacker.config.palette.hexAccent,
-      isUltimate ? 24 : launchOrHeavy ? 15 : 9,
+      isCounterHit ? 0xfacc15 : attacker.config.palette.hexAccent,
+      isUltimate ? 24 : launchOrHeavy || isCounterHit ? 15 : 9,
       launchOrHeavy ? 8.5 : 6
     );
-    this.vfx.triggerImpact(isUltimate ? 0.36 : launchOrHeavy ? 0.2 : 0.08, isUltimate ? 0.35 : 0.1, isUltimate ? 0.14 : 0.03);
+    this.vfx.triggerImpact(
+      isUltimate ? 0.36 : launchOrHeavy || isThrow ? 0.2 : 0.08,
+      isUltimate ? 0.35 : isCounterHit ? 0.14 : 0.1,
+      isUltimate ? 0.14 : 0.03
+    );
     this.events.onRumble(isUltimate ? 0.9 : launchOrHeavy ? 0.55 : 0.22, isUltimate ? 260 : 120);
 
     if (defender.hp <= 0) {
@@ -960,7 +1313,7 @@ export class CombatEngine {
     this.vfx.spawnUltimateBurst(loser.x, loser.y + 1.1, winner.config.palette.hexPrimary);
     this.phase = 'round_over';
     this.phaseTimer = 2.4;
-    this.events.onAnnouncement('K.O. !', `${winner.config.name} REMPORTE LE ROUND`);
+    this.announce('K.O. !', `${winner.config.name} REMPORTE LE ROUND`);
     this.events.onRoundEnd(winner.index);
   }
 
@@ -972,7 +1325,7 @@ export class CombatEngine {
     this.phase = 'round_over';
     this.phaseTimer = 2.2;
     if (Math.abs(p1Pct - p2Pct) < 0.001) {
-      this.events.onAnnouncement('TEMPS ÉCOULÉ', 'ÉGALITÉ');
+      this.announce('TEMPS ÉCOULÉ', 'ÉGALITÉ');
       this.events.onRoundEnd('draw');
     } else {
       const winner = p1Pct > p2Pct ? a1 : a2;
@@ -980,7 +1333,7 @@ export class CombatEngine {
       winner.roundsWon++;
       this.setActorState(winner, 'victory', true);
       this.setActorState(loser, 'defeat', true);
-      this.events.onAnnouncement('TEMPS ÉCOULÉ', `${winner.config.name} GAGNE`);
+      this.announce('TEMPS ÉCOULÉ', `${winner.config.name} GAGNE`);
       this.events.onRoundEnd(winner.index);
     }
   }
@@ -1093,7 +1446,7 @@ export class CombatEngine {
     for (const a of this.actors) {
       addRect(this.getHurtbox(a), 0x38bdf8);
       if (a.activeMove) {
-        const move = a.config.moves[a.activeMove];
+        const move = this.getMoveData(a, a.activeMove);
         if (a.stateFrames >= move.startup && a.stateFrames < move.startup + move.active) {
           addRect(this.getActiveHitbox(a, move), 0xff4b5c);
         }
@@ -1106,11 +1459,12 @@ export class CombatEngine {
     const toSnap = (a: FighterActor): FighterRuntimeSnapshot => {
       let hitbox: HitboxRect | null = null;
       if (a.activeMove) {
-        const move = a.config.moves[a.activeMove];
+        const move = this.getMoveData(a, a.activeMove);
         if (a.stateFrames >= move.startup && a.stateFrames < move.startup + move.active) {
           hitbox = this.getActiveHitbox(a, move);
         }
       }
+      const tfTotal = a.config.transformation?.durationFrames ?? 1;
       return {
         id: a.config.id,
         name: a.config.name,
@@ -1118,6 +1472,11 @@ export class CombatEngine {
         maxHp: a.config.maxHp,
         energy: a.energy,
         ult: a.ult,
+        guardGauge: a.guardGauge,
+        guardBroken: a.guardBroken,
+        transformed: a.transformed,
+        transformName: a.transformed ? a.config.transformation?.name : undefined,
+        transformRatio: a.transformed ? Math.max(0, a.transformFrames / tfTotal) : 0,
         comboCount: a.comboHitsDealt,
         state: a.state,
         x: a.x,
@@ -1133,17 +1492,10 @@ export class CombatEngine {
     this.events.onHudUpdate(toSnap(this.actors[0]), toSnap(this.actors[1]), this.roundTimer, this.round);
   }
 
-  private removeProjectile(idx: number): void {
-    const p = this.projectiles[idx];
-    this.scene.remove(p.mesh);
-    p.mesh.geometry.dispose();
-    (p.mesh.material as THREE.Material).dispose();
-    this.projectiles.splice(idx, 1);
-  }
-
   private clearProjectiles(): void {
-    while (this.projectiles.length > 0) {
-      this.removeProjectile(this.projectiles.length - 1);
+    for (const p of this.projectilePool) {
+      p.active = false;
+      p.mesh.visible = false;
     }
   }
 
@@ -1157,5 +1509,16 @@ export class CombatEngine {
       a.animator.dispose();
     }
     this.actors = null;
+  }
+
+  public dispose(): void {
+    this.disposeActors();
+    this.clearProjectiles();
+    for (const p of this.projectilePool) {
+      this.scene.remove(p.mesh);
+      (p.mesh.material as THREE.Material).dispose();
+    }
+    this.projectilePool = [];
+    this.sharedProjGeo.dispose();
   }
 }

@@ -1,23 +1,17 @@
-import { FIGHTERS } from '../characters/roster';
+import { FIGHTERS, characterRegistry } from '../characters/roster';
 import { SaveSystem } from '../core/SaveSystem';
-import { FighterConfig, FighterId, StageId } from '../core/types';
+import { FighterConfig, FighterId, PersistedTournamentMatch, StageId } from '../core/types';
 import { STAGES } from '../stages/stages';
 
-export interface TournamentMatch {
-  stageIndex: number;
-  opponentId: FighterId;
-  arenaId: StageId;
-  rewardUnlock?: FighterId;
-}
-
-const TOURNAMENT_UNLOCK_ORDER: FighterId[] = ['kaze', 'yuki', 'tekko', 'shiori'];
+export type TournamentMatch = PersistedTournamentMatch;
 
 export class GameModesManager {
   private readonly saveSystem: SaveSystem;
 
-  // Tournament state
+  // Tournament state (synced with SaveSystem)
   public tournamentRoster: TournamentMatch[] = [];
   public tournamentIndex = 0;
+  public tournamentActiveFighter: FighterId | null = null;
 
   // Story state
   public storyChapterIndex = 0;
@@ -29,17 +23,47 @@ export class GameModesManager {
 
   constructor(saveSystem: SaveSystem) {
     this.saveSystem = saveSystem;
+    this.restoreTournamentFromSave();
+  }
+
+  private restoreTournamentFromSave(): void {
+    const data = this.saveSystem.getData();
+    if (
+      data.tournamentActiveFighter &&
+      Array.isArray(data.tournamentRoster) &&
+      data.tournamentRoster.length > 0
+    ) {
+      this.tournamentActiveFighter = data.tournamentActiveFighter;
+      this.tournamentRoster = data.tournamentRoster;
+      this.tournamentIndex = Math.max(
+        0,
+        Math.min(data.tournamentCurrentStage ?? 0, data.tournamentRoster.length - 1)
+      );
+    }
   }
 
   public buildTournamentBracket(playerId: FighterId): TournamentMatch[] {
-    const opponents = FIGHTERS.filter((f) => f.id !== playerId).slice(0, 4);
+    const allFighters = characterRegistry.getAll();
+    const opponents = allFighters.filter((f) => f.id !== playerId).slice(0, 4);
+    const lockedIds = allFighters
+      .filter((f) => f.id !== playerId && !this.saveSystem.isFighterUnlocked(f.id))
+      .map((f) => f.id);
+
+    this.tournamentActiveFighter = playerId;
     this.tournamentRoster = opponents.map((opp, idx) => ({
       stageIndex: idx,
       opponentId: opp.id,
       arenaId: STAGES[(idx + 1) % STAGES.length].id,
-      rewardUnlock: TOURNAMENT_UNLOCK_ORDER[idx],
+      rewardUnlock: lockedIds[idx],
     }));
     this.tournamentIndex = 0;
+
+    const data = this.saveSystem.getData();
+    data.tournamentActiveFighter = playerId;
+    data.tournamentCurrentStage = 0;
+    data.tournamentRoster = [...this.tournamentRoster];
+    this.saveSystem.save();
+
     return this.tournamentRoster;
   }
 
@@ -54,20 +78,36 @@ export class GameModesManager {
       if (this.saveSystem.unlockFighter(current.rewardUnlock)) {
         unlocked = current.rewardUnlock;
       }
+    } else {
+      // Fallback: unlock next locked fighter if any remain
+      const nextLocked = characterRegistry
+        .getAll()
+        .find((f) => !this.saveSystem.isFighterUnlocked(f.id));
+      if (nextLocked && this.saveSystem.unlockFighter(nextLocked.id)) {
+        unlocked = nextLocked.id;
+      }
     }
 
+    const data = this.saveSystem.getData();
     this.tournamentIndex++;
     if (this.tournamentIndex >= this.tournamentRoster.length) {
-      const data = this.saveSystem.getData();
       data.tournamentWins++;
+      data.tournamentCurrentStage = 0;
+      data.tournamentActiveFighter = null;
+      data.tournamentRoster = [];
       this.saveSystem.save();
       return { unlocked, completed: true };
     }
+
+    data.tournamentCurrentStage = this.tournamentIndex;
+    this.saveSystem.save();
     return { unlocked, completed: false };
   }
 
   public buildStoryArc(hero: FighterConfig): FighterId[] {
-    const others = FIGHTERS.filter((f) => f.id !== hero.id && f.id !== hero.story.rivalId)
+    const allFighters = characterRegistry.getAll();
+    const others = allFighters
+      .filter((f) => f.id !== hero.id && f.id !== hero.story.rivalId)
       .slice(0, 2)
       .map((f) => f.id);
     this.storyFighters = [...others, hero.story.rivalId];
@@ -82,8 +122,9 @@ export class GameModesManager {
       if (!data.storyCompletedFighters.includes(heroId)) {
         data.storyCompletedFighters.push(heroId);
       }
-      // Completing story with any fighter unlocks the next locked fighter if any remain
-      const locked = FIGHTERS.find((f) => !this.saveSystem.isFighterUnlocked(f.id));
+      const locked = characterRegistry
+        .getAll()
+        .find((f) => !this.saveSystem.isFighterUnlocked(f.id));
       let unlocked: FighterId | null = null;
       if (locked && this.saveSystem.unlockFighter(locked.id)) {
         unlocked = locked.id;
@@ -100,7 +141,8 @@ export class GameModesManager {
   }
 
   public nextSurvivalOpponent(playerId: FighterId): { opponentId: FighterId; stageId: StageId } {
-    const pool = FIGHTERS.filter((f) => f.id !== playerId);
+    const allFighters = characterRegistry.getAll().length > 0 ? characterRegistry.getAll() : FIGHTERS;
+    const pool = allFighters.filter((f) => f.id !== playerId);
     const opp = pool[this.survivalStreak % pool.length];
     const stage = STAGES[this.survivalStreak % STAGES.length];
     return { opponentId: opp.id, stageId: stage.id };

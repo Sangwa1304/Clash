@@ -1,7 +1,7 @@
 import { SpritesheetBank } from '../animations/spritesheetGenerator';
 import { AudioEngine } from '../audio/AudioEngine';
-import { FIGHTERS, getFighterById } from '../characters/roster';
-import { ControllerStatus, InputManager } from '../controls/InputManager';
+import { FIGHTERS, characterRegistry, getFighterById } from '../characters/roster';
+import { ControllerStatus, InputManager, MenuNavInput } from '../controls/InputManager';
 import { QualityManager } from '../core/QualityManager';
 import { SaveSystem } from '../core/SaveSystem';
 import {
@@ -10,6 +10,7 @@ import {
   FighterRuntimeSnapshot,
   GamepadBindings,
   GameMode,
+  InputAction,
   KeyBindings,
   QualityPreset,
   ScreenId,
@@ -44,6 +45,8 @@ const KEY_LABELS: Array<{ key: keyof KeyBindings; label: string }> = [
   { key: 'special', label: 'Spéciale' },
   { key: 'ultimate', label: 'Ultime' },
   { key: 'guard', label: 'Garde' },
+  { key: 'throw', label: 'Projection' },
+  { key: 'transform', label: 'Transformation' },
   { key: 'pause', label: 'Pause' },
 ];
 
@@ -54,8 +57,12 @@ const GP_LABELS: Array<{ key: keyof GamepadBindings; label: string }> = [
   { key: 'special', label: 'Spéciale (Rond)' },
   { key: 'ultimate', label: 'Ultime (R2)' },
   { key: 'guard', label: 'Garde (L1)' },
+  { key: 'throw', label: 'Projection (R1)' },
+  { key: 'transform', label: 'Transformation (L2)' },
   { key: 'pause', label: 'Pause (Options)' },
 ];
+
+type SettingsTab = 'general' | 'keyboard' | 'gamepad' | 'system';
 
 export class UIManager {
   private readonly root: HTMLElement;
@@ -75,6 +82,12 @@ export class UIManager {
   private paused = false;
   private p1TrailHp = 100;
   private p2TrailHp = 100;
+  private settingsTab: SettingsTab = 'general';
+  private creditsTab: 'controls' | 'about' = 'controls';
+  private focusedEl: HTMLElement | null = null;
+  private lastFocusKey: string | null = null;
+  private gpNavActive = false;
+  private cssRotated90 = false;
   private controllerStatus: ControllerStatus = {
     connected: false,
     name: 'Aucune manette',
@@ -95,8 +108,10 @@ export class UIManager {
     p2Trail: HTMLElement;
     p1Energy: HTMLElement;
     p1Ult: HTMLElement;
+    p1Guard: HTMLElement;
     p2Energy: HTMLElement;
     p2Ult: HTMLElement;
+    p2Guard: HTMLElement;
     p1Rounds: HTMLElement;
     p2Rounds: HTMLElement;
     timer: HTMLElement;
@@ -138,7 +153,20 @@ export class UIManager {
 
     this.buildShell();
     this.applyPortraitFrame();
+    this.setupAndroidImmersiveLock();
     this.showScreen('title');
+
+    // Clear gamepad visual ring when user switches to mouse/touch
+    this.root.addEventListener(
+      'pointerdown',
+      () => {
+        if (this.gpNavActive) {
+          this.gpNavActive = false;
+          this.clearGpFocus();
+        }
+      },
+      { passive: true }
+    );
 
     this.input.setCallbacks({
       onJoyVisual: (dx, dy, active) => {
@@ -146,13 +174,17 @@ export class UIManager {
         this.hudRefs.joyKnob.style.transform = `translate(${dx}px, ${dy}px) scale(${active ? 1.08 : 1})`;
       },
       onControllerChange: (status) => {
+        const wasConnected = this.controllerStatus.connected;
         this.controllerStatus = status;
-        this.showToast(
-          status.connected
-            ? `${status.name} connectée${status.hasVibration ? ' · Vibration active' : ''}`
-            : 'Manette déconnectée'
-        );
-        if (this.currentScreen === 'menu' || this.currentScreen === 'settings') {
+        this.updateTouchDeckVisibility();
+        if (status.connected) {
+          this.showToast(`${status.name} connectée${status.hasVibration ? ' · Vibration active' : ''}`);
+          this.gpNavActive = true;
+          this.ensureInitialGpFocus();
+        } else if (wasConnected) {
+          this.showToast('Manette déconnectée');
+        }
+        if (this.currentScreen !== 'combat') {
           this.renderCurrentScreen();
         }
       },
@@ -163,6 +195,66 @@ export class UIManager {
         );
       },
     });
+  }
+
+  private getCombatIconSvg(action: InputAction | 'pause'): string {
+    switch (action) {
+      case 'light':
+        // Swift punch / jab impact icon
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13h7"/><path d="M7 9h5"/><path d="M12 7h4a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="M19 6l2-2"/><path d="M20 12h2"/></svg>`;
+      case 'heavy':
+        // Bold katana cleave + impact burst
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 4L8 15"/><path d="M6 13l5 5"/><path d="M4 20l3-3"/><path d="M14 4l6 6"/><path d="M12 18l3 2 1-3"/></svg>`;
+      case 'special':
+        // Chakra / ki energy wave sphere
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.35"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg>`;
+      case 'ultimate':
+        // Supernova ultimate star burst
+        return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5l2.7 6.8 7.3.7-5.6 4.7 1.8 7.1L12 17l-6.2 3.8 1.8-7.1L2 9l7.3-.7L12 1.5z"/></svg>`;
+      case 'jump':
+        // Double upward leap arrows
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l6-6 6 6"/><path d="M6 19l6-6 6 6"/></svg>`;
+      case 'guard':
+        // Shinobi defensive shield
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6l7-3Z" fill="currentColor" fill-opacity="0.22"/><path d="M12 7v9"/></svg>`;
+      case 'throw':
+        // Grappling toss curved dual arrows
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15c1-5 5-8 10-8h4"/><path d="M15 4l3 3-3 3"/><path d="M20 13c-1 4-4 6-8 6H7"/><path d="M9 16l-3 3 3 3"/></svg>`;
+      case 'transform':
+        // Rising awakening flame / aura
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c2 3.5 5 5.8 5 10a5 5 0 1 1-10 0c0-2.2 1-4.3 2.5-6 0 2 1.2 3 2.2 3.5C11 7 11.4 4.4 12 2Z" fill="currentColor" fill-opacity="0.3"/><path d="M4 18l2-2M20 18l-2-2"/></svg>`;
+      case 'pause':
+      default:
+        return `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
+    }
+  }
+
+  private setupAndroidImmersiveLock(): void {
+    if (this.quality.isMobileDevice) {
+      this.root.classList.add('mobile-locked');
+      const onceHandler = () => {
+        this.requestImmersiveLandscape();
+        document.removeEventListener('pointerdown', onceHandler);
+      };
+      document.addEventListener('pointerdown', onceHandler, { passive: true });
+    }
+  }
+
+  public requestImmersiveLandscape(): void {
+    if (typeof document === 'undefined') return;
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement
+        .requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions)
+        .catch(() => {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        });
+    }
+    const orientation = screen.orientation as ScreenOrientation & {
+      lock?: (orientation: string) => Promise<void>;
+    };
+    orientation
+      ?.lock?.('landscape')
+      .catch(() => orientation?.lock?.('landscape-primary').catch(() => {}));
   }
 
   private buildShell(): void {
@@ -195,13 +287,14 @@ export class UIManager {
                 <div class="sub-meters">
                   <div class="meter-box"><div id="hud-p1-energy" class="meter-energy" style="width:25%"></div></div>
                   <div class="meter-box"><div id="hud-p1-ult" class="meter-ult" style="width:0%"></div></div>
+                  <div class="meter-box meter-box-guard"><div id="hud-p1-guard" class="meter-guard" style="width:100%"></div></div>
                 </div>
               </div>
 
               <div class="hud-center">
                 <div class="hud-center-row">
                   <div id="hud-timer" class="hud-timer tabular">99</div>
-                  <button id="hud-pause-btn" class="btn btn-sm hud-pause-btn" type="button" aria-label="Pause">II</button>
+                  <button id="hud-pause-btn" class="btn btn-sm hud-pause-btn" type="button" aria-label="Pause">${this.getCombatIconSvg('pause')}</button>
                 </div>
                 <div id="hud-round-label" class="hud-round-label">ROUND 1</div>
               </div>
@@ -221,6 +314,7 @@ export class UIManager {
                 <div class="sub-meters">
                   <div class="meter-box"><div id="hud-p2-energy" class="meter-energy" style="width:25%"></div></div>
                   <div class="meter-box"><div id="hud-p2-ult" class="meter-ult" style="width:0%"></div></div>
+                  <div class="meter-box meter-box-guard"><div id="hud-p2-guard" class="meter-guard" style="width:100%"></div></div>
                 </div>
               </div>
             </div>
@@ -261,16 +355,21 @@ export class UIManager {
         </div>
 
         <div id="touch-deck" class="touch-deck">
-          <div id="virtual-joystick" class="joystick-zone">
+          <div id="virtual-joystick" class="joystick-zone" aria-label="Joystick de déplacement">
+            <svg class="joystick-hints" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+              <path d="M44 12l6-6 6 6M44 88l6 6 6-6M12 44l-6 6 6 6M88 44l6 6-6 6"/>
+            </svg>
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
           <div class="touch-actions-grid">
-            <button class="touch-btn btn-light" data-touch="light" type="button">LÉGER</button>
-            <button class="touch-btn" data-touch="heavy" type="button">LOURD</button>
-            <button class="touch-btn btn-spec" data-touch="special" type="button">SPÉCIAL</button>
-            <button class="touch-btn" data-touch="jump" type="button">SAUT</button>
-            <button class="touch-btn" data-touch="guard" type="button">GARDE</button>
-            <button class="touch-btn btn-ult" data-touch="ultimate" type="button">ULTIME</button>
+            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Attaque légère" title="Attaque légère">${this.getCombatIconSvg('light')}</button>
+            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Attaque lourde" title="Attaque lourde">${this.getCombatIconSvg('heavy')}</button>
+            <button class="touch-btn btn-spec" data-touch="special" type="button" aria-label="Technique spéciale" title="Spéciale">${this.getCombatIconSvg('special')}</button>
+            <button class="touch-btn btn-ult" data-touch="ultimate" type="button" aria-label="Attaque ultime" title="Ultime">${this.getCombatIconSvg('ultimate')}</button>
+            <button class="touch-btn" data-touch="jump" type="button" aria-label="Saut" title="Saut">${this.getCombatIconSvg('jump')}</button>
+            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Garde et Parade" title="Garde">${this.getCombatIconSvg('guard')}</button>
+            <button class="touch-btn btn-throw" data-touch="throw" type="button" aria-label="Projection" title="Projection">${this.getCombatIconSvg('throw')}</button>
+            <button class="touch-btn btn-tf" data-touch="transform" type="button" aria-label="Transformation" title="Transformation">${this.getCombatIconSvg('transform')}</button>
           </div>
         </div>
       </div>
@@ -289,8 +388,10 @@ export class UIManager {
       p2Trail: this.root.querySelector('#hud-p2-trail')!,
       p1Energy: this.root.querySelector('#hud-p1-energy')!,
       p1Ult: this.root.querySelector('#hud-p1-ult')!,
+      p1Guard: this.root.querySelector('#hud-p1-guard')!,
       p2Energy: this.root.querySelector('#hud-p2-energy')!,
       p2Ult: this.root.querySelector('#hud-p2-ult')!,
+      p2Guard: this.root.querySelector('#hud-p2-guard')!,
       p1Rounds: this.root.querySelector('#hud-p1-rounds')!,
       p2Rounds: this.root.querySelector('#hud-p2-rounds')!,
       timer: this.root.querySelector('#hud-timer')!,
@@ -311,10 +412,10 @@ export class UIManager {
       toast: this.root.querySelector('#controller-toast')!,
     };
 
-    // Bind virtual joystick & multi-touch arcade buttons
+    // Bind virtual joystick & 8 multi-touch SVG arcade buttons
     this.input.bindVirtualJoystick(this.root.querySelector('#virtual-joystick')!);
     this.root.querySelectorAll<HTMLElement>('[data-touch]').forEach((btn) => {
-      const action = btn.dataset.touch as 'light' | 'heavy' | 'special' | 'jump' | 'guard' | 'ultimate';
+      const action = btn.dataset.touch as InputAction;
       this.input.bindTouchButton(btn, action);
     });
 
@@ -380,27 +481,60 @@ export class UIManager {
 
   public applyPortraitFrame(): void {
     const s = this.save.getSettings();
-    this.root.classList.toggle('portrait-frame', s.portraitPreview);
+    const isPortraitDesktopPreview = !this.quality.isMobileDevice && s.portraitPreview;
+    this.root.classList.toggle('portrait-frame', isPortraitDesktopPreview);
+    this.root.classList.toggle('mobile-locked', this.quality.isMobileDevice);
+    const isCssRotated =
+      this.quality.isMobileDevice &&
+      window.innerHeight > window.innerWidth &&
+      (window.matchMedia?.('(pointer: coarse)').matches ?? true);
+    this.cssRotated90 = isCssRotated;
+    this.input.setCssLandscapeRotated(isCssRotated);
     this.updateTouchDeckVisibility();
+  }
+
+  private isRootCssRotated90(): boolean {
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const tr = window.getComputedStyle(this.root).transform;
+      if (tr && tr !== 'none') {
+        const m = tr.match(/matrix\(([^)]+)\)/);
+        if (m) {
+          const parts = m[1].split(',').map((v) => Number(v.trim()));
+          // rotate(90deg) -> matrix(0, 1, -1, 0, tx, ty)
+          if (parts.length >= 4 && Math.abs(parts[0]) < 0.25 && parts[1] > 0.5 && parts[2] < -0.5) {
+            return true;
+          }
+          return false;
+        }
+      }
+    }
+    return this.cssRotated90;
   }
 
   public updateTouchDeckVisibility(): void {
     if (!this.hudRefs?.touchDeck) return;
     const s = this.save.getSettings();
-    const isPortrait = s.portraitPreview || window.innerHeight > window.innerWidth;
+    // Hide on-screen touch controls whenever a physical controller is connected
+    const hideForGamepad = this.controllerStatus.connected;
+    const isPortrait =
+      !this.quality.isMobileDevice && (s.portraitPreview || window.innerHeight > window.innerWidth);
     const isTouchCapable =
-      s.forceTouchControls ||
-      s.portraitPreview ||
-      this.quality.isMobileDevice ||
-      navigator.maxTouchPoints > 0 ||
-      isPortrait;
+      !hideForGamepad &&
+      (s.forceTouchControls ||
+        s.portraitPreview ||
+        this.quality.isMobileDevice ||
+        navigator.maxTouchPoints > 0 ||
+        isPortrait);
 
     this.hudRefs.touchDeck.classList.toggle('visible', isTouchCapable);
+    // Keep touch deck floating transparently over bottom corners in horizontal landscape
     this.hudRefs.touchDeck.classList.toggle('overlay-mode', isTouchCapable && !isPortrait);
   }
 
   public showScreen(id: ScreenId): void {
     this.currentScreen = id;
+    this.focusedEl = null;
+    this.lastFocusKey = null;
     this.root.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
     const target = this.root.querySelector(`#screen-${id}`);
     target?.classList.add('active');
@@ -408,7 +542,11 @@ export class UIManager {
     if (id !== 'combat') {
       this.audio.playMusic('menu');
       this.renderCurrentScreen();
+      if (this.controllerStatus.connected || this.gpNavActive) {
+        this.ensureInitialGpFocus();
+      }
     } else {
+      this.clearGpFocus();
       this.updateTouchDeckVisibility();
     }
   }
@@ -459,6 +597,19 @@ export class UIManager {
     `;
   }
 
+  private controllerHintHtml(hasTabs = false): string {
+    if (!this.controllerStatus.connected) return '';
+    return `
+      <footer class="gp-hint-bar">
+        <span><strong>Stick / Croix</strong> Naviguer</span>
+        <span><strong>Croix (✕)</strong> Valider / Modifier</span>
+        <span><strong>Rond (○)</strong> Retour</span>
+        ${hasTabs ? '<span><strong>L1 / R1</strong> Changer d’onglet</span>' : ''}
+        <span><strong>Options</strong> Action rapide</span>
+      </footer>
+    `;
+  }
+
   private wireNavButtons(container: Element): void {
     container.querySelectorAll<HTMLElement>('[data-nav]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -470,9 +621,13 @@ export class UIManager {
 
   private renderTitleScreen(): void {
     const el = this.root.querySelector('#screen-title')!;
-    const portraits = FIGHTERS.map(
-      (f) => `<div class="title-portrait-card" title="${f.name}"><img src="${this.bank.getPortraitUrl(f)}" alt="${f.name}" /></div>`
-    ).join('');
+    const totalFighters = characterRegistry.count();
+    const portraits = FIGHTERS.slice(0, 8)
+      .map(
+        (f) =>
+          `<div class="title-portrait-card" title="${f.name}"><img src="${this.bank.getPortraitUrl(f)}" alt="${f.name}" /></div>`
+      )
+      .join('');
 
     el.innerHTML = `
       <div class="topbar" style="background:transparent;border:0">
@@ -482,37 +637,43 @@ export class UIManager {
       </div>
       <div class="title-hero">
         <h1 class="title-logo"><span>ANIME</span><br>CLASH</h1>
-        <p class="title-sub">Jeu de combat 2D Chibi Action avec 8 combattants originaux, 6 arènes en parallaxe et attaques ultimes cinématiques.</p>
+        <p class="title-sub">Jeu de combat 2D Chibi Action avec ${totalFighters} combattants jouables, 6 arènes en parallaxe et attaques ultimes cinématiques.</p>
         <div class="title-showcase">${portraits}</div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px">
           <button id="title-start-btn" class="btn btn-primary" type="button">Entrer dans l’arène</button>
         </div>
       </div>
       <div style="text-align:center;font-size:12px;color:var(--text-muted)">
-        Clavier (A/D/W/S + J/K/U/L/I) · Tactile Portrait · Sony DualShock / DualSense
+        Clavier (A/D/W/S + J/K/U/L/I/E/Q) · Tactile Paysage · Sony DualShock / DualSense
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     el.querySelector('#title-start-btn')?.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.playSfx('ui_confirm');
+      if (this.quality.isMobileDevice) {
+        this.requestImmersiveLandscape();
+      }
       this.showScreen('menu');
     });
 
     el.querySelector('#btn-fullscreen')?.addEventListener('click', () => {
       this.audio.unlock();
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
+        this.requestImmersiveLandscape();
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderMainMenu(): void {
     const el = this.root.querySelector('#screen-menu')!;
     const data = this.save.getData();
     const gp = this.controllerStatus;
+    const totalFighters = characterRegistry.count();
 
     el.innerHTML = `
       ${this.topbarHtml('Menu Principal', 'title')}
@@ -522,7 +683,7 @@ export class UIManager {
             <span>Combat Rapide</span><small>1v1 libre</small>
           </button>
           <button id="go-tournament" class="btn menu-btn" type="button">
-            <span>Mode Tournoi</span><small>${data.unlockedFighters.length}/8 combattants</small>
+            <span>Mode Tournoi</span><small>${data.unlockedFighters.length}/${totalFighters} combattants</small>
           </button>
           <button id="go-story" class="btn menu-btn" type="button">
             <span>Mode Histoire</span><small>Chapitres & dialogues</small>
@@ -549,20 +710,25 @@ export class UIManager {
                 Périphérique : ${gp.connected ? gp.name : 'Clavier & Tactile'} · Difficulté IA : ${data.settings.aiDifficulty.toUpperCase()}
               </div>
             </div>
-            <button id="menu-portrait-toggle" class="btn btn-sm" type="button">
-              ${data.settings.portraitPreview ? 'Vue Desktop' : 'Aperçu Portrait 9:16'}
-            </button>
+            ${
+              this.quality.isMobileDevice
+                ? `<button id="menu-fullscreen-btn" class="btn btn-sm" type="button">Plein écran Paysage</button>`
+                : `<button id="menu-portrait-toggle" class="btn btn-sm" type="button">
+                    ${data.settings.portraitPreview ? 'Vue Desktop' : 'Aperçu Portrait 9:16'}
+                  </button>`
+            }
           </div>
           <p style="margin:0;color:var(--text-muted);line-height:1.6;font-size:14px">
-            Maîtrisez les enchaînements légers et lourds, déclenchez des parades parfaites en bloquant au bon moment, et remplissez votre jauge ultime pour lancer des attaques cinématiques dévastatrices.
+            Maîtrisez les enchaînements légers et lourds, déclenchez des parades parfaites en bloquant au bon moment, brisez la garde adverse par projection ou activez votre transformation à 60% d’énergie.
           </p>
           <div class="stats-row tabular">
             <div class="stat-cell"><strong>${data.totalWins}</strong><span>Victoires totales</span></div>
             <div class="stat-cell"><strong>${data.tournamentWins}</strong><span>Tournois gagnés</span></div>
-            <div class="stat-cell"><strong>${data.unlockedFighters.length} / 8</strong><span>Combattants débloqués</span></div>
+            <div class="stat-cell"><strong>${data.unlockedFighters.length} / ${totalFighters}</strong><span>Combattants débloqués</span></div>
           </div>
         </section>
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     this.wireNavButtons(el);
@@ -593,12 +759,16 @@ export class UIManager {
       this.pendingMode = 'training';
       this.showScreen('training');
     });
+    el.querySelector('#menu-fullscreen-btn')?.addEventListener('click', () => {
+      this.requestImmersiveLandscape();
+    });
     el.querySelector('#menu-portrait-toggle')?.addEventListener('click', () => {
       const cur = this.save.getSettings().portraitPreview;
       this.save.updateSettings({ portraitPreview: !cur });
       this.applyPortraitFrame();
       this.renderMainMenu();
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderCharacterSelect(): void {
@@ -664,7 +834,7 @@ export class UIManager {
               <div style="font-size:12px;color:var(--accent-gold);margin-top:3px">${hero.archetype}</div>
             </div>
           </div>
-          <p style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.5">${hero.shortBio}</p>
+          <p class="detail-bio" style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.5">${hero.shortBio}</p>
           <div class="stat-bars">
             ${[
               ['Puissance', hero.powerRating],
@@ -681,15 +851,21 @@ export class UIManager {
               )
               .join('')}
           </div>
-          <div style="font-size:12px;line-height:1.5;border-top:1px solid var(--border-subtle);padding-top:10px">
-            <div><strong style="color:var(--accent-cyan)">Spéciale :</strong> ${hero.specialName} — ${hero.specialDesc}</div>
-            <div style="margin-top:4px"><strong style="color:var(--accent-gold)">Ultime :</strong> ${hero.ultimateName} — ${hero.ultimateDesc}</div>
+          <div style="font-size:12px;line-height:1.4;border-top:1px solid var(--border-subtle);padding-top:8px">
+            <div><strong style="color:var(--accent-cyan)">Spéciale :</strong> ${hero.specialName}</div>
+            <div style="margin-top:3px"><strong style="color:var(--accent-gold)">Ultime :</strong> ${hero.ultimateName}</div>
+            ${
+              hero.transformation
+                ? `<div style="margin-top:3px"><strong style="color:${hero.transformation.accentColor}">Éveil :</strong> ${hero.transformation.name} (+${Math.round((hero.transformation.damageMult - 1) * 100)}% ATQ)</div>`
+                : ''
+            }
           </div>
           <button id="char-next-btn" class="btn btn-primary" type="button">
             ${this.pendingMode === 'survival' ? 'Lancer la Survie' : 'Choisir l’Arène'}
           </button>
         </aside>
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     this.wireNavButtons(el);
@@ -727,6 +903,7 @@ export class UIManager {
         this.showScreen('stage_select');
       }
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderStageSelect(): void {
@@ -749,9 +926,10 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml('Sélection de l’Arène', 'character_select')}
       <div class="stage-grid">${cardsHtml}</div>
-      <div style="padding:0 24px 24px;display:flex;justify-content:center">
+      <div style="padding:4px 16px 12px;display:flex;justify-content:center;flex-shrink:0">
         <button id="stage-fight-btn" class="btn btn-primary" type="button">Lancer le Combat !</button>
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     this.wireNavButtons(el);
@@ -767,11 +945,15 @@ export class UIManager {
       this.audio.playSfx('ui_confirm');
       this.launchCombat(this.selectedP1, this.selectedP2, this.selectedStage, this.pendingMode);
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderTournamentScreen(): void {
     const el = this.root.querySelector('#screen-tournament')!;
     const unlocked = FIGHTERS.filter((f) => this.save.isFighterUnlocked(f.id));
+    if (this.modes.tournamentActiveFighter && this.save.isFighterUnlocked(this.modes.tournamentActiveFighter)) {
+      this.selectedP1 = this.modes.tournamentActiveFighter;
+    }
     if (this.modes.tournamentRoster.length === 0) {
       this.modes.buildTournamentBracket(this.selectedP1);
     }
@@ -819,6 +1001,7 @@ export class UIManager {
           </div>
         </div>
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     this.wireNavButtons(el);
@@ -840,6 +1023,7 @@ export class UIManager {
       this.audio.playSfx('ui_confirm');
       this.launchCombat(this.selectedP1, next.opponentId, next.arenaId, 'tournament');
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderStoryScreen(): void {
@@ -879,6 +1063,7 @@ export class UIManager {
           </div>
         </div>
       </div>
+      ${this.controllerHintHtml()}
     `;
 
     this.wireNavButtons(el);
@@ -891,6 +1076,7 @@ export class UIManager {
       this.audio.playSfx('ui_confirm');
       this.launchCombat(this.selectedP1, opp.id, stage.id, 'story');
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderTrainingScreen(): void {
@@ -927,6 +1113,7 @@ export class UIManager {
           </div>
         </div>
       </div>
+      ${this.controllerHintHtml()}
     `;
     this.wireNavButtons(el);
     el.querySelector('#tr-p1')?.addEventListener('change', (e) => {
@@ -942,6 +1129,7 @@ export class UIManager {
       this.audio.playSfx('ui_confirm');
       this.launchCombat(this.selectedP1, this.selectedP2, this.selectedStage, 'training');
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderSettingsScreen(): void {
@@ -949,27 +1137,34 @@ export class UIManager {
     const s = this.save.getSettings();
     const gp = this.controllerStatus;
 
-    el.innerHTML = `
-      ${this.topbarHtml('Paramètres', 'menu')}
-      <div class="content-wrap">
+    const tabs: Array<{ id: SettingsTab; label: string }> = [
+      { id: 'general', label: 'Audio & Écran' },
+      { id: 'keyboard', label: 'Clavier' },
+      { id: 'gamepad', label: 'Manette' },
+      { id: 'system', label: 'Système' },
+    ];
+
+    let bodyHtml = '';
+    if (this.settingsTab === 'general') {
+      bodyHtml = `
         <div class="panel-card">
-          <h3 style="font-size:24px">AUDIO</h3>
+          <h3 style="font-size:20px">AUDIO</h3>
           <div class="setting-row">
-            <span>Volume Général (${Math.round(s.masterVolume * 100)}%)</span>
-            <input id="vol-master" type="range" min="0" max="1" step="0.05" value="${s.masterVolume}" />
+            <span id="lbl-vol-master">Volume Général (${Math.round(s.masterVolume * 100)}%)</span>
+            <input id="vol-master" type="range" min="0" max="1" step="0.05" value="${s.masterVolume}" data-label-id="lbl-vol-master" data-label-prefix="Volume Général" />
           </div>
           <div class="setting-row">
-            <span>Musique (${Math.round(s.musicVolume * 100)}%)</span>
-            <input id="vol-music" type="range" min="0" max="1" step="0.05" value="${s.musicVolume}" />
+            <span id="lbl-vol-music">Musique (${Math.round(s.musicVolume * 100)}%)</span>
+            <input id="vol-music" type="range" min="0" max="1" step="0.05" value="${s.musicVolume}" data-label-id="lbl-vol-music" data-label-prefix="Musique" />
           </div>
           <div class="setting-row">
-            <span>Effets Sonores (${Math.round(s.sfxVolume * 100)}%)</span>
-            <input id="vol-sfx" type="range" min="0" max="1" step="0.05" value="${s.sfxVolume}" />
+            <span id="lbl-vol-sfx">Effets Sonores (${Math.round(s.sfxVolume * 100)}%)</span>
+            <input id="vol-sfx" type="range" min="0" max="1" step="0.05" value="${s.sfxVolume}" data-label-id="lbl-vol-sfx" data-label-prefix="Effets Sonores" />
           </div>
         </div>
 
         <div class="panel-card">
-          <h3 style="font-size:24px">AFFICHAGE & PERFORMANCE ANDROID</h3>
+          <h3 style="font-size:20px">AFFICHAGE & ANDROID</h3>
           <div class="setting-row">
             <span>Qualité Graphique</span>
             <select id="set-quality" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
@@ -978,12 +1173,19 @@ export class UIManager {
                 .join('')}
             </select>
           </div>
+          ${
+            this.quality.isMobileDevice
+              ? `<div class="setting-row">
+                  <span>Orientation écran</span>
+                  <button id="set-landscape-lock" class="btn btn-sm btn-primary" type="button">Paysage forcé</button>
+                </div>`
+              : `<div class="setting-row">
+                  <span>Mode Portrait (9:16)</span>
+                  <button id="set-portrait" class="btn btn-sm ${s.portraitPreview ? 'btn-primary' : ''}" type="button">${s.portraitPreview ? 'Activé' : 'Désactivé'}</button>
+                </div>`
+          }
           <div class="setting-row">
-            <span>Mode Portrait Android (9:16)</span>
-            <button id="set-portrait" class="btn btn-sm ${s.portraitPreview ? 'btn-primary' : ''}" type="button">${s.portraitPreview ? 'Activé' : 'Désactivé'}</button>
-          </div>
-          <div class="setting-row">
-            <span>Contrôles Tactiles à l’écran</span>
+            <span>Contrôles Tactiles</span>
             <button id="set-touch" class="btn btn-sm ${s.forceTouchControls ? 'btn-primary' : ''}" type="button">${s.forceTouchControls ? 'Toujours' : 'Auto'}</button>
           </div>
           <div class="setting-row">
@@ -991,9 +1193,11 @@ export class UIManager {
             <button id="set-vibe" class="btn btn-sm ${s.vibrationEnabled ? 'btn-primary' : ''}" type="button">${s.vibrationEnabled ? 'Activée' : 'Désactivée'}</button>
           </div>
         </div>
-
+      `;
+    } else if (this.settingsTab === 'keyboard') {
+      bodyHtml = `
         <div class="panel-card">
-          <h3 style="font-size:24px">COMMANDES CLAVIER (WINDOWS)</h3>
+          <h3 style="font-size:20px">COMMANDES CLAVIER (WINDOWS)</h3>
           <div class="keybind-grid">
             ${KEY_LABELS.map(
               (item) => `
@@ -1004,10 +1208,12 @@ export class UIManager {
             ).join('')}
           </div>
         </div>
-
+      `;
+    } else if (this.settingsTab === 'gamepad') {
+      bodyHtml = `
         <div class="panel-card">
-          <h3 style="font-size:24px">MANETTE SONY DUALSHOCK / DUALSENSE</h3>
-          <div style="font-size:13px;color:var(--text-muted)">Statut : ${gp.connected ? gp.name : 'Aucune manette détectée (appuyez sur un bouton)'}</div>
+          <h3 style="font-size:20px">MANETTE DUALSHOCK / DUALSENSE</h3>
+          <div style="font-size:12px;color:var(--text-muted)">Statut : ${gp.connected ? gp.name : 'Aucune manette détectée (appuyez sur un bouton)'}</div>
           <div class="keybind-grid">
             ${GP_LABELS.map(
               (item) => `
@@ -1018,22 +1224,80 @@ export class UIManager {
             ).join('')}
           </div>
         </div>
-
-        <div class="panel-card" style="flex-direction:row;justify-content:space-between;align-items:center">
-          <span style="font-size:13px;color:var(--text-muted)">Réinitialiser la progression et les déblocages</span>
-          <button id="reset-save-btn" class="btn btn-sm" type="button">Réinitialiser</button>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="panel-card">
+          <h3 style="font-size:20px">RÈGLES DE MATCH & SYSTÈME</h3>
+          <div class="setting-row">
+            <span>Rounds pour gagner</span>
+            <select id="set-rounds" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+              ${[1, 2, 3].map((r) => `<option value="${r}" ${s.roundsToWin === r ? 'selected' : ''}>${r} Round(s)</option>`).join('')}
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Durée d’un round</span>
+            <select id="set-time" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+              ${[60, 99, 120].map((t) => `<option value="${t}" ${s.roundTime === t ? 'selected' : ''}>${t} sec</option>`).join('')}
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Plein écran immersif</span>
+            <button id="set-fullscreen" class="btn btn-sm" type="button">Activer</button>
+          </div>
+          <div class="setting-row">
+            <span>Réinitialiser la progression</span>
+            <button id="reset-save-btn" class="btn btn-sm" type="button">Réinitialiser</button>
+          </div>
         </div>
+      `;
+    }
+
+    el.innerHTML = `
+      ${this.topbarHtml('Paramètres', 'menu')}
+      <div class="content-wrap">
+        <div class="settings-tabs">
+          ${tabs
+            .map(
+              (t) =>
+                `<button class="btn settings-tab ${this.settingsTab === t.id ? 'btn-primary' : ''}" data-set-tab="${t.id}" type="button">${t.label}</button>`
+            )
+            .join('')}
+        </div>
+        ${bodyHtml}
       </div>
+      ${this.controllerHintHtml(true)}
     `;
 
     this.wireNavButtons(el);
 
+    el.querySelectorAll<HTMLElement>('[data-set-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        this.settingsTab = tabBtn.dataset.setTab as SettingsTab;
+        this.audio.playSfx('ui_nav');
+        this.renderSettingsScreen();
+      });
+    });
+
     const updateVol = () => {
-      const m = Number((el.querySelector('#vol-master') as HTMLInputElement).value);
-      const mu = Number((el.querySelector('#vol-music') as HTMLInputElement).value);
-      const sf = Number((el.querySelector('#vol-sfx') as HTMLInputElement).value);
+      const mEl = el.querySelector('#vol-master') as HTMLInputElement | null;
+      const muEl = el.querySelector('#vol-music') as HTMLInputElement | null;
+      const sfEl = el.querySelector('#vol-sfx') as HTMLInputElement | null;
+      if (!mEl || !muEl || !sfEl) return;
+      const m = Number(mEl.value);
+      const mu = Number(muEl.value);
+      const sf = Number(sfEl.value);
       this.save.updateSettings({ masterVolume: m, musicVolume: mu, sfxVolume: sf });
       this.audio.setVolumes(m, mu, sf);
+
+      for (const slider of [mEl, muEl, sfEl]) {
+        const lblId = slider.dataset.labelId;
+        const prefix = slider.dataset.labelPrefix;
+        if (lblId && prefix) {
+          const lbl = el.querySelector(`#${lblId}`);
+          if (lbl) lbl.textContent = `${prefix} (${Math.round(Number(slider.value) * 100)}%)`;
+        }
+      }
     };
     el.querySelector('#vol-master')?.addEventListener('input', updateVol);
     el.querySelector('#vol-music')?.addEventListener('input', updateVol);
@@ -1044,6 +1308,9 @@ export class UIManager {
       this.save.updateSettings({ quality: q });
       this.quality.setPreset(q);
       this.actions.onQualityChange();
+    });
+    el.querySelector('#set-landscape-lock')?.addEventListener('click', () => {
+      this.requestImmersiveLandscape();
     });
     el.querySelector('#set-portrait')?.addEventListener('click', () => {
       this.save.updateSettings({ portraitPreview: !s.portraitPreview });
@@ -1060,6 +1327,15 @@ export class UIManager {
       this.save.updateSettings({ vibrationEnabled: next });
       this.input.setVibrationEnabled(next);
       this.renderSettingsScreen();
+    });
+    el.querySelector('#set-rounds')?.addEventListener('change', (e) => {
+      this.save.updateSettings({ roundsToWin: Number((e.target as HTMLSelectElement).value) });
+    });
+    el.querySelector('#set-time')?.addEventListener('change', (e) => {
+      this.save.updateSettings({ roundTime: Number((e.target as HTMLSelectElement).value) });
+    });
+    el.querySelector('#set-fullscreen')?.addEventListener('click', () => {
+      this.requestImmersiveLandscape();
     });
 
     el.querySelectorAll<HTMLButtonElement>('[data-rebind-key]').forEach((btn) => {
@@ -1093,6 +1369,10 @@ export class UIManager {
       this.showToast('Progression réinitialisée');
       this.renderSettingsScreen();
     });
+
+    if (this.gpNavActive) {
+      this.restoreFocusOrFirst();
+    }
   }
 
   private renderCreditsScreen(): void {
@@ -1100,23 +1380,43 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml('Crédits & Guide', 'menu')}
       <div class="content-wrap">
-        <div class="panel-card">
-          <h2 style="font-size:32px">ANIME CLASH — ÉDITION SHINOBI</h2>
-          <p style="margin:0;color:var(--text-muted);line-height:1.6">
-            Moteur de combat 2D temps réel sous Three.js WebGL avec spritesheets Chibi dessinées en cel-shading (19 états d’animation par personnage), 6 arènes en parallaxe, synthèse audio ninja Web Audio API et compatibilité complète Android Portrait Tactile, Windows Clavier et Sony DualShock / DualSense.
-          </p>
+        <div class="settings-tabs" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <button class="btn settings-tab ${this.creditsTab === 'controls' ? 'btn-primary' : ''}" data-cred-tab="controls" type="button">Commandes</button>
+          <button class="btn settings-tab ${this.creditsTab === 'about' ? 'btn-primary' : ''}" data-cred-tab="about" type="button">À propos</button>
         </div>
-        <div class="panel-card">
-          <h3 style="font-size:24px">GUIDE RAPIDE DES COMMANDES</h3>
-          <div style="font-size:13px;color:var(--text-muted);line-height:1.7">
-            <div><strong style="color:var(--text-primary)">Clavier Windows :</strong> A/D (bouger, double-tap pour sprinter) · W (saut / double saut) · S (accroupi) · J (léger / enchaînement combo) · K (lourd) · U (spéciale à 25% énergie) · L (ultime à 100%) · I (garde / parade parfaite).</div>
-            <div style="margin-top:6px"><strong style="color:var(--text-primary)">DualShock 4 / DualSense :</strong> Stick gauche ou Croix directionnelle · Croix (saut) · Carré (léger) · Triangle (lourd) · Rond (spéciale) · R2 (ultime) · L1 (garde) · Options (pause).</div>
-            <div style="margin-top:6px"><strong style="color:var(--text-primary)">Android Portrait :</strong> Joystick virtuel à gauche + boutons tactiles multipoint à droite.</div>
-          </div>
-        </div>
+        ${
+          this.creditsTab === 'controls'
+            ? `
+          <div class="panel-card">
+            <h3 style="font-size:20px">GUIDE DES COMMANDES</h3>
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.55">
+              <div><strong style="color:var(--text-primary)">Clavier Windows :</strong> A/D (bouger, double-tap sprinter) · W (saut) · S (accroupi) · J (léger) · K (lourd) · U (spéciale 25%) · L (ultime 100%) · I (garde) · E (projection) · Q (transformation 60%).</div>
+              <div style="margin-top:6px"><strong style="color:var(--text-primary)">DualShock / DualSense :</strong> Stick/Croix · ✕ Saut / Valider · □ Léger · △ Lourd · ○ Spéciale / Retour · R2 Ultime · L1 Garde · R1 Projection · L2 Éveil · Options Pause.</div>
+              <div style="margin-top:6px"><strong style="color:var(--text-primary)">Android Paysage :</strong> Joystick gauche (double-flick sprinter) + 8 icônes tactiles dédiées à droite (masquées automatiquement si une manette est connectée).</div>
+            </div>
+          </div>`
+            : `
+          <div class="panel-card">
+            <h2 style="font-size:26px">ANIME CLASH — ÉDITION SHINOBI</h2>
+            <p style="margin:0;color:var(--text-muted);font-size:13px;line-height:1.55">
+              Moteur de combat 2D temps réel sous Three.js WebGL avec spritesheets Chibi dessinées en cel-shading (19 états d’animation par personnage), 6 arènes en parallaxe, synthèse audio ninja Web Audio API et compatibilité Android Paysage, Windows Clavier et Sony DualShock / DualSense.
+            </p>
+          </div>`
+        }
       </div>
+      ${this.controllerHintHtml(true)}
     `;
     this.wireNavButtons(el);
+    el.querySelectorAll<HTMLElement>('[data-cred-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        this.creditsTab = tab.dataset.credTab as 'controls' | 'about';
+        this.audio.playSfx('ui_nav');
+        this.renderCreditsScreen();
+      });
+    });
+    if (this.gpNavActive) {
+      this.restoreFocusOrFirst();
+    }
   }
 
   private launchCombat(p1: FighterId, p2: FighterId, stage: StageId, mode: GameMode): void {
@@ -1129,8 +1429,20 @@ export class UIManager {
     const hbBtn = this.root.querySelector('#tr-hitbox-btn');
     if (hbBtn) hbBtn.textContent = `Hitboxes : ${this.save.getSettings().showHitboxes ? 'On' : 'Off'}`;
 
+    if (this.quality.isMobileDevice) {
+      this.requestImmersiveLandscape();
+    }
+    this.input.syncGamepadEdgeBaseline();
     this.showScreen('combat');
     this.actions.onStartCombat({ p1, p2, stage, mode });
+  }
+
+  public isModalOpen(): boolean {
+    return (
+      this.paused ||
+      this.hudRefs.pauseBackdrop.classList.contains('open') ||
+      this.hudRefs.resultBackdrop.classList.contains('open')
+    );
   }
 
   public togglePause(force?: boolean): void {
@@ -1139,6 +1451,271 @@ export class UIManager {
     this.paused = force !== undefined ? force : !this.paused;
     this.hudRefs.pauseBackdrop.classList.toggle('open', this.paused);
     this.actions.onPauseToggle(this.paused);
+    this.input.syncGamepadEdgeBaseline();
+    if (this.paused && (this.controllerStatus.connected || this.gpNavActive)) {
+      this.ensureInitialGpFocus();
+    } else {
+      this.clearGpFocus();
+    }
+  }
+
+  private getElementFocusKey(el: HTMLElement): string {
+    if (el.id) return `#${el.id}`;
+    const attrs = ['data-set-tab', 'data-cred-tab', 'data-fid', 'data-sid', 'data-diff', 'data-rebind-key', 'data-rebind-gp', 'data-nav'];
+    for (const attr of attrs) {
+      const val = el.getAttribute(attr);
+      if (val) return `[${attr}="${val}"]`;
+    }
+    return '';
+  }
+
+  private getActiveNavContainer(): HTMLElement | null {
+    if (this.currentScreen === 'combat') {
+      if (this.hudRefs.resultBackdrop.classList.contains('open')) return this.hudRefs.resultBackdrop;
+      if (this.hudRefs.pauseBackdrop.classList.contains('open')) return this.hudRefs.pauseBackdrop;
+      return null;
+    }
+    return this.root.querySelector<HTMLElement>(`#screen-${this.currentScreen}`);
+  }
+
+  private getFocusableElements(): HTMLElement[] {
+    const container = this.getActiveNavContainer();
+    if (!container) return [];
+    const candidates = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input[type="range"]:not(:disabled), select:not(:disabled)'
+      )
+    );
+    return candidates.filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+  }
+
+  private clearGpFocus(): void {
+    this.root.querySelectorAll('.gp-focus').forEach((el) => el.classList.remove('gp-focus'));
+    this.focusedEl = null;
+  }
+
+  private setGpFocus(el: HTMLElement | null): void {
+    this.root.querySelectorAll('.gp-focus').forEach((node) => node.classList.remove('gp-focus'));
+    this.focusedEl = el;
+    if (el) {
+      el.classList.add('gp-focus');
+      const key = this.getElementFocusKey(el);
+      if (key) this.lastFocusKey = key;
+    }
+  }
+
+  private restoreFocusOrFirst(): void {
+    const items = this.getFocusableElements();
+    if (items.length === 0) return;
+    if (this.lastFocusKey) {
+      const container = this.getActiveNavContainer();
+      const matched = container?.querySelector<HTMLElement>(this.lastFocusKey);
+      if (matched && items.includes(matched)) {
+        this.setGpFocus(matched);
+        return;
+      }
+    }
+    this.setGpFocus(items[0]);
+  }
+
+  private ensureInitialGpFocus(): void {
+    const items = this.getFocusableElements();
+    if (items.length === 0) return;
+    if (!this.focusedEl || !items.includes(this.focusedEl)) {
+      const preferred =
+        items.find((el) => el.classList.contains('btn-primary')) ??
+        items.find((el) => !el.hasAttribute('data-nav')) ??
+        items[0];
+      this.setGpFocus(preferred);
+    }
+  }
+
+  private moveGpFocus(dir: 'up' | 'down' | 'left' | 'right'): void {
+    const items = this.getFocusableElements();
+    if (items.length === 0) return;
+    if (!this.focusedEl || !items.includes(this.focusedEl)) {
+      this.setGpFocus(items[0]);
+      return;
+    }
+
+    const rotated90 = this.isRootCssRotated90();
+    const curRect = this.focusedEl.getBoundingClientRect();
+    const cx = curRect.left + curRect.width * 0.5;
+    const cy = curRect.top + curRect.height * 0.5;
+
+    let best: HTMLElement | null = null;
+    let bestScore = Infinity;
+
+    for (const cand of items) {
+      if (cand === this.focusedEl) continue;
+      const r = cand.getBoundingClientRect();
+      const tx = r.left + r.width * 0.5;
+      const ty = r.top + r.height * 0.5;
+      const rawDx = tx - cx;
+      const rawDy = ty - cy;
+      // Map physical bounding-box deltas back into visual UI coordinates when CSS-rotated 90deg clockwise
+      const dx = rotated90 ? rawDy : rawDx;
+      const dy = rotated90 ? -rawDx : rawDy;
+
+      let primary = 0;
+      let secondary = 0;
+      if (dir === 'up') {
+        if (dy >= -4) continue;
+        primary = -dy;
+        secondary = Math.abs(dx);
+      } else if (dir === 'down') {
+        if (dy <= 4) continue;
+        primary = dy;
+        secondary = Math.abs(dx);
+      } else if (dir === 'left') {
+        if (dx >= -4) continue;
+        primary = -dx;
+        secondary = Math.abs(dy);
+      } else {
+        if (dx <= 4) continue;
+        primary = dx;
+        secondary = Math.abs(dy);
+      }
+
+      const score = primary + secondary * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+
+    // Wrap cleanly only inside 1D combat modals (Pause / Result), never cross-axis on grids
+    if (!best && this.currentScreen === 'combat') {
+      const idx = items.indexOf(this.focusedEl);
+      if (dir === 'down') {
+        best = items[(idx + 1) % items.length];
+      } else if (dir === 'up') {
+        best = items[(idx - 1 + items.length) % items.length];
+      }
+    }
+
+    if (best) {
+      this.audio.playSfx('ui_nav');
+      this.setGpFocus(best);
+    }
+  }
+
+  public handleMenuNavigation(nav: MenuNavInput): void {
+    if (!nav.fromGamepad) return;
+    this.gpNavActive = true;
+    this.audio.unlock();
+
+    // Switch Settings or Credits tabs cleanly with L1 / R1
+    if (nav.tabPrev || nav.tabNext) {
+      if (this.currentScreen === 'settings') {
+        const order: SettingsTab[] = ['general', 'keyboard', 'gamepad', 'system'];
+        const cur = order.indexOf(this.settingsTab);
+        const nextIdx = nav.tabNext
+          ? (cur + 1) % order.length
+          : (cur - 1 + order.length) % order.length;
+        this.settingsTab = order[nextIdx];
+        this.lastFocusKey = `[data-set-tab="${this.settingsTab}"]`;
+        this.audio.playSfx('ui_nav');
+        this.renderSettingsScreen();
+        return;
+      }
+      if (this.currentScreen === 'credits') {
+        this.creditsTab = this.creditsTab === 'controls' ? 'about' : 'controls';
+        this.lastFocusKey = `[data-cred-tab="${this.creditsTab}"]`;
+        this.audio.playSfx('ui_nav');
+        this.renderCreditsScreen();
+        return;
+      }
+    }
+
+    // Circle / B -> Back or Resume
+    if (nav.back) {
+      if (this.currentScreen === 'combat' && this.paused) {
+        this.audio.playSfx('ui_nav');
+        this.togglePause(false);
+        return;
+      }
+      const container = this.getActiveNavContainer();
+      const backBtn = container?.querySelector<HTMLElement>('[data-nav]');
+      if (backBtn) {
+        backBtn.click();
+        return;
+      }
+    }
+
+    // Options / Start -> Trigger primary screen CTA
+    if (nav.start) {
+      const container = this.getActiveNavContainer();
+      const primarySelectors = [
+        '#title-start-btn',
+        '#char-next-btn',
+        '#stage-fight-btn',
+        '#tourn-fight-btn',
+        '#story-start-btn',
+        '#tr-go-btn',
+        '#pause-resume-btn',
+        '#result-next-btn',
+        '#result-rematch-btn',
+      ];
+      for (const sel of primarySelectors) {
+        const btn = container?.querySelector<HTMLElement>(sel);
+        if (btn && btn.getBoundingClientRect().width > 0) {
+          btn.click();
+          return;
+        }
+      }
+    }
+
+    this.ensureInitialGpFocus();
+
+    // Native Range Slider adjustment with Left/Right without losing focus
+    if (
+      this.focusedEl instanceof HTMLInputElement &&
+      this.focusedEl.type === 'range' &&
+      (nav.left || nav.right)
+    ) {
+      const step = Number(this.focusedEl.step || 0.05);
+      const cur = Number(this.focusedEl.value);
+      const next = Math.max(
+        Number(this.focusedEl.min || 0),
+        Math.min(Number(this.focusedEl.max || 1), cur + (nav.right ? step : -step))
+      );
+      this.focusedEl.value = next.toFixed(2);
+      this.focusedEl.dispatchEvent(new Event('input', { bubbles: true }));
+      this.audio.playSfx('ui_nav');
+      return;
+    }
+
+    // Native <select> cycling with Left/Right or Confirm
+    if (
+      this.focusedEl instanceof HTMLSelectElement &&
+      (nav.left || nav.right || nav.confirm)
+    ) {
+      const len = this.focusedEl.options.length;
+      if (len > 0) {
+        const delta = nav.left ? -1 : 1;
+        this.focusedEl.selectedIndex = (this.focusedEl.selectedIndex + delta + len) % len;
+        this.focusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+        this.audio.playSfx('ui_nav');
+      }
+      return;
+    }
+
+    if (nav.up) this.moveGpFocus('up');
+    else if (nav.down) this.moveGpFocus('down');
+    else if (nav.left) this.moveGpFocus('left');
+    else if (nav.right) this.moveGpFocus('right');
+
+    if (nav.confirm && this.focusedEl) {
+      this.lastFocusKey = this.getElementFocusKey(this.focusedEl);
+      this.focusedEl.click();
+      if (this.gpNavActive && this.currentScreen !== 'combat') {
+        this.restoreFocusOrFirst();
+      }
+    }
   }
 
   public updateCombatHud(
@@ -1151,8 +1728,8 @@ export class UIManager {
     const f1 = getFighterById(p1.id);
     const f2 = getFighterById(p2.id);
 
-    this.hudRefs.p1Name.textContent = f1.name;
-    this.hudRefs.p2Name.textContent = f2.name;
+    this.hudRefs.p1Name.textContent = p1.transformed && p1.transformName ? `${f1.name} ★` : f1.name;
+    this.hudRefs.p2Name.textContent = p2.transformed && p2.transformName ? `${f2.name} ★` : f2.name;
     this.hudRefs.p1Avatar.src = this.bank.getPortraitUrl(f1);
     this.hudRefs.p2Avatar.src = this.bank.getPortraitUrl(f2);
 
@@ -1171,6 +1748,8 @@ export class UIManager {
     this.hudRefs.p2Energy.style.width = `${p2.energy}%`;
     this.hudRefs.p1Ult.style.width = `${p1.ult}%`;
     this.hudRefs.p2Ult.style.width = `${p2.ult}%`;
+    this.hudRefs.p1Guard.style.width = `${p1.guardGauge}%`;
+    this.hudRefs.p2Guard.style.width = `${p2.guardGauge}%`;
     this.hudRefs.p1Ult.classList.toggle('ready', p1.ult >= 100);
     this.hudRefs.p2Ult.classList.toggle('ready', p2.ult >= 100);
 
@@ -1236,5 +1815,9 @@ export class UIManager {
     }
 
     this.hudRefs.resultBackdrop.classList.add('open');
+    if (this.controllerStatus.connected || this.gpNavActive) {
+      this.input.syncGamepadEdgeBaseline();
+      this.ensureInitialGpFocus();
+    }
   }
 }

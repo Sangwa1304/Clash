@@ -30,6 +30,8 @@ export class FighterAI {
       justHeavy: false,
       justSpecial: false,
       justUltimate: false,
+      justThrow: false,
+      justTransform: false,
       justPause: false,
       justDashLeft: false,
       justDashRight: false,
@@ -71,6 +73,24 @@ export class FighterAI {
     if (this.decisionCooldown <= 0) {
       this.decisionCooldown = (0.14 + Math.random() * 0.16) * reactionMult;
 
+      // Activate transformation on Hard/Normal when energy allows
+      if (
+        !self.transformed &&
+        self.config.transformation &&
+        self.energy >= self.config.transformation.energyCost &&
+        self.hp < self.config.maxHp * 0.7 &&
+        Math.random() < (this.difficulty === 'hard' ? 0.45 : 0.18)
+      ) {
+        input.justTransform = true;
+        return input;
+      }
+
+      // Throw opponent if guarding at close range!
+      if (target.state === 'guard' && absDx < 1.35 && Math.random() < aggression * 0.55) {
+        input.justThrow = true;
+        return input;
+      }
+
       // Ultimate when charged and in effective range
       if (self.ult >= 100 && absDx < 5.5 && Math.random() < aggression * 0.7) {
         input.justUltimate = true;
@@ -89,7 +109,6 @@ export class FighterAI {
         } else if (self.energy >= 25 && roll < aggression * 0.94) {
           input.justSpecial = true;
         } else {
-          // Micro step back to space
           this.desiredMoveX = -dirToTarget * 0.6;
         }
       } else if (absDx < 4.5) {
@@ -97,7 +116,6 @@ export class FighterAI {
           input.justSpecial = true;
           return input;
         }
-        // Approach or jump-in
         if (Math.random() < 0.18 * aggression && self.grounded) {
           input.justJump = true;
           this.desiredMoveX = dirToTarget;
@@ -109,7 +127,6 @@ export class FighterAI {
           }
         }
       } else {
-        // Long range: throw projectile special or rush in
         if (self.energy >= 25 && self.config.moves.special.isProjectile && Math.random() < aggression * 0.45) {
           input.justSpecial = true;
           return input;

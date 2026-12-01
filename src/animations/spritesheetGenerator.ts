@@ -1701,19 +1701,46 @@ export function drawChibiCharacter(
 }
 
 export interface GeneratedSpritesheet {
-  texture: THREE.CanvasTexture;
-  canvas: HTMLCanvasElement;
+  texture: THREE.Texture;
+  canvas?: HTMLCanvasElement;
   cellSize: number;
   portraitUrl: string;
+  isExternal: boolean;
 }
 
 export class SpritesheetBank {
   private cache = new Map<string, GeneratedSpritesheet>();
   private portraitCache = new Map<string, string>();
+  private readonly maxSheets: number;
+
+  constructor(maxSheets = 16) {
+    this.maxSheets = Math.max(4, maxSheets);
+  }
+
+  public getCachedSheetCount(): number {
+    return this.cache.size;
+  }
+
+  private touchLru(key: string, entry: GeneratedSpritesheet): void {
+    this.cache.delete(key);
+    this.cache.set(key, entry);
+    while (this.cache.size > this.maxSheets) {
+      const oldestKey = this.cache.keys().next().value;
+      if (!oldestKey) break;
+      const oldest = this.cache.get(oldestKey);
+      oldest?.texture.dispose();
+      this.cache.delete(oldestKey);
+    }
+  }
 
   public getPortraitUrl(fighter: FighterConfig): string {
     const existing = this.portraitCache.get(fighter.id);
     if (existing) return existing;
+
+    if (fighter.spriteSource?.portraitUrl) {
+      this.portraitCache.set(fighter.id, fighter.spriteSource.portraitUrl);
+      return fighter.spriteSource.portraitUrl;
+    }
 
     const size = 384;
     const canvas = document.createElement('canvas');
@@ -1760,10 +1787,62 @@ export class SpritesheetBank {
     return url;
   }
 
+  public async preloadFighterAsync(fighter: FighterConfig, cellSize: number): Promise<GeneratedSpritesheet> {
+    const key = `${fighter.id}_${cellSize}`;
+    const existing = this.cache.get(key);
+    if (existing) {
+      this.touchLru(key, existing);
+      return existing;
+    }
+
+    if (fighter.spriteSource?.sheetUrl && typeof Image !== 'undefined') {
+      const externalTex = await new Promise<THREE.Texture | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const tex = new THREE.Texture(img);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          tex.repeat.set(1 / GRID_COLS, 1 / GRID_ROWS);
+          tex.needsUpdate = true;
+          resolve(tex);
+        };
+        img.onerror = () => resolve(null);
+        img.src = fighter.spriteSource!.sheetUrl!;
+      });
+
+      if (externalTex) {
+        const entry: GeneratedSpritesheet = {
+          texture: externalTex,
+          cellSize: fighter.spriteSource.cellSize ?? cellSize,
+          portraitUrl: this.getPortraitUrl(fighter),
+          isExternal: true,
+        };
+        this.touchLru(key, entry);
+        return entry;
+      }
+    }
+
+    return this.getSpritesheet(fighter, cellSize);
+  }
+
+  public async preloadBatch(fighters: FighterConfig[], cellSize: number): Promise<void> {
+    for (const fighter of fighters) {
+      await this.preloadFighterAsync(fighter, cellSize);
+      // Yield between sheet generations to keep UI responsive on mobile
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
   public getSpritesheet(fighter: FighterConfig, cellSize: number): GeneratedSpritesheet {
     const key = `${fighter.id}_${cellSize}`;
     const cached = this.cache.get(key);
-    if (cached) return cached;
+    if (cached) {
+      this.touchLru(key, cached);
+      return cached;
+    }
 
     const canvas = document.createElement('canvas');
     canvas.width = GRID_COLS * cellSize;
@@ -1799,8 +1878,14 @@ export class SpritesheetBank {
     texture.needsUpdate = true;
 
     const portraitUrl = this.getPortraitUrl(fighter);
-    const entry: GeneratedSpritesheet = { texture, canvas, cellSize, portraitUrl };
-    this.cache.set(key, entry);
+    const entry: GeneratedSpritesheet = {
+      texture,
+      canvas,
+      cellSize,
+      portraitUrl,
+      isExternal: false,
+    };
+    this.touchLru(key, entry);
     return entry;
   }
 
@@ -1815,6 +1900,7 @@ export class SpriteAnimator {
   private elapsed = 0;
   private currentFrame = 0;
   private finished = false;
+  private transformTintColor: THREE.Color | null = null;
   private readonly material: THREE.MeshBasicMaterial;
   private readonly texture: THREE.Texture;
 
@@ -1848,19 +1934,47 @@ export class SpriteAnimator {
     return this.currentState;
   }
 
+  public getCurrentFrame(): number {
+    return this.currentFrame;
+  }
+
   public isFinished(): boolean {
     return this.finished;
   }
 
+  public setTransformTint(hexColor: number | null): void {
+    this.transformTintColor = hexColor !== null ? new THREE.Color(hexColor) : null;
+  }
+
   public setHitFlash(flash: number): void {
     if (flash > 0) {
-      this.material.color.setRGB(1.8, 1.35, 1.35);
+      this.material.color.setRGB(1.85, 1.32, 1.32);
+    } else if (this.transformTintColor) {
+      // Subtle luminous aura tint without washing out artwork
+      this.material.color.setRGB(
+        1 + this.transformTintColor.r * 0.28,
+        1 + this.transformTintColor.g * 0.28,
+        1 + this.transformTintColor.b * 0.28
+      );
     } else {
       this.material.color.setRGB(1, 1, 1);
     }
   }
 
-  public update(dt: number): void {
+  /**
+   * Synchronizes an attack animation strictly to combat move progress so startup/active/recovery
+   * match frame data 1:1 and pause cleanly during hitstop.
+   */
+  public syncToProgress(progress01: number): void {
+    const meta = ANIM_TRACKS[this.currentState];
+    const clamped = Math.max(0, Math.min(0.9999, progress01));
+    this.currentFrame = Math.min(meta.frameCount - 1, Math.floor(clamped * meta.frameCount));
+    this.finished = progress01 >= 1;
+    this.applyFrameUV();
+  }
+
+  public update(dt: number, frozen = false): void {
+    if (frozen) return;
     const meta = ANIM_TRACKS[this.currentState];
     this.elapsed += dt;
     const rawFrame = Math.floor(this.elapsed * meta.fps);

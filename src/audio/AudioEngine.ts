@@ -1,4 +1,4 @@
-import { StageId } from '../core/types';
+import { StageId, WeaponCategory } from '../core/types';
 
 export type SoundEffectId =
   | 'step'
@@ -9,8 +9,17 @@ export type SoundEffectId =
   | 'light_hit'
   | 'heavy_hit'
   | 'sword_slash'
+  | 'weapon_blade'
+  | 'weapon_fist'
+  | 'weapon_heavy'
+  | 'weapon_wind'
   | 'block'
   | 'parry'
+  | 'guard_break'
+  | 'counter'
+  | 'throw'
+  | 'transform'
+  | 'beam'
   | 'combo'
   | 'knockdown'
   | 'fire'
@@ -104,12 +113,17 @@ export class AudioEngine {
 
   private currentTheme: MusicThemeId | null = null;
   private musicTimer: number | null = null;
+  private nextNoteTime = 0;
   private stepIdx = 0;
   private muted = false;
+  private musicPaused = false;
 
   public unlock(): void {
+    if (typeof window === 'undefined') return;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
 
@@ -140,15 +154,31 @@ export class AudioEngine {
   }
 
   public setVolumes(master: number, music: number, sfx: number): void {
-    this.masterVol = master;
-    this.musicVol = music;
-    this.sfxVol = sfx;
+    this.masterVol = Math.max(0, Math.min(1, master));
+    this.musicVol = Math.max(0, Math.min(1, music));
+    this.sfxVol = Math.max(0, Math.min(1, sfx));
     this.applyVolumes();
+  }
+
+  public getVolumes(): { master: number; music: number; sfx: number; muted: boolean } {
+    return {
+      master: this.masterVol,
+      music: this.musicVol,
+      sfx: this.sfxVol,
+      muted: this.muted,
+    };
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
     this.applyVolumes();
+  }
+
+  public setMusicPaused(paused: boolean): void {
+    this.musicPaused = paused;
+    if (!paused && this.ctx) {
+      this.nextNoteTime = this.ctx.currentTime + 0.04;
+    }
   }
 
   private applyVolumes(): void {
@@ -165,13 +195,23 @@ export class AudioEngine {
     this.currentTheme = theme;
     this.stepIdx = 0;
 
+    if (typeof window === 'undefined') return;
     const profile = STAGE_MUSIC[theme];
-    const stepMs = (60 / profile.bpm / 2) * 1000;
+    const stepSec = 60 / profile.bpm / 2;
+    this.nextNoteTime = this.ctx ? this.ctx.currentTime + 0.05 : 0;
 
+    // Precision Web Audio lookahead scheduler (eliminates mobile setInterval jitter)
     this.musicTimer = window.setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || !this.musicGain) return;
-      this.triggerMusicStep(profile, this.stepIdx++);
-    }, stepMs);
+      if (!this.ctx || this.ctx.state !== 'running' || !this.musicGain || this.musicPaused) return;
+      if (this.nextNoteTime < this.ctx.currentTime) {
+        this.nextNoteTime = this.ctx.currentTime + 0.02;
+      }
+      const lookahead = this.ctx.currentTime + 0.14;
+      while (this.nextNoteTime < lookahead) {
+        this.triggerMusicStep(profile, this.stepIdx++, this.nextNoteTime);
+        this.nextNoteTime += stepSec;
+      }
+    }, 35);
   }
 
   public stopMusic(): void {
@@ -182,23 +222,22 @@ export class AudioEngine {
     this.currentTheme = null;
   }
 
-  private triggerMusicStep(profile: StageMusicProfile, step: number): void {
+  private triggerMusicStep(profile: StageMusicProfile, step: number, atTime: number): void {
     if (!this.ctx || !this.musicGain) return;
-    const now = this.ctx.currentTime;
 
     // Taiko kick on beats 0, 4, 6
     if (step % 8 === 0 || step % 8 === 4 || (step % 16 === 14 && profile.intensity > 0.8)) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(125, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-      gain.gain.setValueAtTime(0.32 * profile.intensity, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.frequency.setValueAtTime(125, atTime);
+      osc.frequency.exponentialRampToValueAtTime(42, atTime + 0.14);
+      gain.gain.setValueAtTime(0.32 * profile.intensity, atTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, atTime + 0.16);
       osc.connect(gain);
       gain.connect(this.musicGain);
-      osc.start(now);
-      osc.stop(now + 0.17);
+      osc.start(atTime);
+      osc.stop(atTime + 0.17);
     }
 
     // Snare / hi-hat noise on off-beats
@@ -209,13 +248,13 @@ export class AudioEngine {
       filter.type = 'highpass';
       filter.frequency.value = 3200;
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.08 * profile.intensity, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      gain.gain.setValueAtTime(0.08 * profile.intensity, atTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, atTime + 0.06);
       src.connect(filter);
       filter.connect(gain);
       gain.connect(this.musicGain);
-      src.start(now);
-      src.stop(now + 0.065);
+      src.start(atTime);
+      src.stop(atTime + 0.065);
     }
 
     // Driving bass pulse
@@ -225,16 +264,16 @@ export class AudioEngine {
       const bassGain = this.ctx.createGain();
       const rootShift = step % 16 >= 12 ? 1.122 : step % 16 >= 8 ? 1.26 : 1;
       bassOsc.type = 'sawtooth';
-      bassOsc.frequency.setValueAtTime(profile.bassRoot * rootShift, now);
+      bassOsc.frequency.setValueAtTime(profile.bassRoot * rootShift, atTime);
       bassFilter.type = 'lowpass';
-      bassFilter.frequency.setValueAtTime(420, now);
-      bassGain.gain.setValueAtTime(0.14, now);
-      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      bassFilter.frequency.setValueAtTime(420, atTime);
+      bassGain.gain.setValueAtTime(0.14, atTime);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, atTime + 0.16);
       bassOsc.connect(bassFilter);
       bassFilter.connect(bassGain);
       bassGain.connect(this.musicGain);
-      bassOsc.start(now);
-      bassOsc.stop(now + 0.17);
+      bassOsc.start(atTime);
+      bassOsc.stop(atTime + 0.17);
     }
 
     // Pentatonic anime lead phrase
@@ -246,16 +285,33 @@ export class AudioEngine {
       const leadFilter = this.ctx.createBiquadFilter();
       const leadGain = this.ctx.createGain();
       lead.type = profile.wave;
-      lead.frequency.setValueAtTime(freq, now);
+      lead.frequency.setValueAtTime(freq, atTime);
       leadFilter.type = 'lowpass';
-      leadFilter.frequency.setValueAtTime(2200, now);
-      leadGain.gain.setValueAtTime(0.09, now);
-      leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      leadFilter.frequency.setValueAtTime(2200, atTime);
+      leadGain.gain.setValueAtTime(0.09, atTime);
+      leadGain.gain.exponentialRampToValueAtTime(0.001, atTime + 0.22);
       lead.connect(leadFilter);
       leadFilter.connect(leadGain);
       leadGain.connect(this.musicGain);
-      lead.start(now);
-      lead.stop(now + 0.23);
+      lead.start(atTime);
+      lead.stop(atTime + 0.23);
+    }
+  }
+
+  public playWeaponSfx(category: WeaponCategory, isHeavy = false): void {
+    switch (category) {
+      case 'blade':
+        this.playSfx(isHeavy ? 'sword_slash' : 'weapon_blade');
+        break;
+      case 'fist':
+        this.playSfx('weapon_fist');
+        break;
+      case 'heavy':
+        this.playSfx('weapon_heavy');
+        break;
+      case 'wind':
+        this.playSfx('weapon_wind');
+        break;
     }
   }
 
@@ -325,8 +381,24 @@ export class AudioEngine {
         tone('triangle', 520, 1480, 0.14, 0.16, 0.03);
         break;
       case 'sword_slash':
-        noise('bandpass', 2800, 0.12, 0.35);
-        tone('sawtooth', 780, 190, 0.1, 0.16);
+        noise('bandpass', 2800, 0.13, 0.36);
+        tone('sawtooth', 820, 180, 0.11, 0.17);
+        break;
+      case 'weapon_blade':
+        noise('highpass', 3200, 0.09, 0.28);
+        tone('triangle', 1100, 340, 0.08, 0.16);
+        break;
+      case 'weapon_fist':
+        noise('bandpass', 1200, 0.08, 0.28);
+        tone('sine', 260, 95, 0.09, 0.22);
+        break;
+      case 'weapon_heavy':
+        noise('lowpass', 950, 0.18, 0.36);
+        tone('sawtooth', 160, 52, 0.2, 0.26);
+        break;
+      case 'weapon_wind':
+        noise('bandpass', 2200, 0.14, 0.3);
+        tone('sine', 640, 290, 0.12, 0.16);
         break;
       case 'light_hit':
         tone('triangle', 220, 65, 0.11, 0.36);
@@ -336,10 +408,15 @@ export class AudioEngine {
         tone('sawtooth', 170, 42, 0.22, 0.45);
         noise('lowpass', 1200, 0.18, 0.45);
         break;
-      case 'combo':
-        tone('square', 320, 90, 0.12, 0.26);
-        tone('sawtooth', 440, 120, 0.14, 0.24, 0.07);
-        noise('bandpass', 2200, 0.16, 0.3, 0.04);
+      case 'counter':
+        tone('square', 920, 320, 0.16, 0.34);
+        tone('sawtooth', 240, 65, 0.22, 0.42, 0.02);
+        noise('bandpass', 2600, 0.14, 0.38);
+        break;
+      case 'throw':
+        tone('triangle', 340, 110, 0.18, 0.32);
+        noise('bandpass', 1100, 0.16, 0.28);
+        tone('sine', 160, 55, 0.22, 0.36, 0.1);
         break;
       case 'block':
         tone('triangle', 380, 140, 0.1, 0.26);
@@ -348,6 +425,25 @@ export class AudioEngine {
       case 'parry':
         tone('sine', 1280, 1920, 0.22, 0.34);
         tone('triangle', 840, 1240, 0.2, 0.25, 0.02);
+        break;
+      case 'guard_break':
+        tone('sawtooth', 520, 80, 0.34, 0.48);
+        noise('highpass', 2200, 0.26, 0.44);
+        break;
+      case 'transform':
+        tone('sine', 220, 880, 0.45, 0.36);
+        tone('triangle', 330, 1320, 0.45, 0.28, 0.06);
+        noise('bandpass', 1600, 0.38, 0.34);
+        break;
+      case 'beam':
+        tone('sawtooth', 420, 180, 0.52, 0.38);
+        tone('sine', 840, 620, 0.48, 0.28);
+        noise('bandpass', 2400, 0.48, 0.36);
+        break;
+      case 'combo':
+        tone('square', 320, 90, 0.12, 0.26);
+        tone('sawtooth', 440, 120, 0.14, 0.24, 0.07);
+        noise('bandpass', 2200, 0.16, 0.3, 0.04);
         break;
       case 'knockdown':
         tone('sine', 130, 35, 0.28, 0.48);
