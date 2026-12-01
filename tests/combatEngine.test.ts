@@ -132,6 +132,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     const fighter = getFighterById('akira');
     const opponent = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
     engine.startMatch(fighter, opponent, 'training', 128, 2, 99);
+    advanceFrames(engine, 95); // let the intro finish before asserting combat input routes
     const actor = engine.actors![0];
     actor.x = -1;
     engine.actors![1].x = 1;
