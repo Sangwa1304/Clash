@@ -247,6 +247,10 @@ export interface FighterDefenseProfile {
   weakness: string;
 }
 
+export type FighterResourceKind =
+  | 'resonance' | 'heat' | 'marks' | 'charges'
+  | 'stamina' | 'rage' | 'solar' | 'concentration';
+
 export interface FighterResourceProfile {
   name: string;
   max: number;
@@ -255,6 +259,12 @@ export interface FighterResourceProfile {
   onHit: number;
   onGuard: number;
   mechanic: string;
+  kind?: FighterResourceKind;
+  onMove?: number;
+  onDamageTaken?: number;
+  maxStacks?: number;
+  overheatAt?: number;
+  overheatRelease?: number;
 }
 
 export interface FighterConfig {
