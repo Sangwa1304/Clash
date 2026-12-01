@@ -4,7 +4,7 @@ Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **Type
 
 ## Fonctionnalités principales
 
-- **44 combattants enregistrés** (8 originaux et 36 invités de différents univers) :
+- **67 combattants jouables enregistrés** : roster historique conservé et 44 nouvelles fiches de combat intégrées (21 identifiants communs, donc 67 identifiants uniques). Les 8 originaux historiques restent compatibles avec les sauvegardes :
   - **KAITO** (Feu · Katana énergétique · Ultime : *Dragon de Flammes*)
   - **RYUZEN** (Foudre · Dash éclair · Ultime : *Frappe Céleste*)
   - **AKUMA** (Ténèbres · Téléportation abyssale · Ultime : *Explosion Abyssale*)
@@ -16,6 +16,7 @@ Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **Type
 - **Spritesheets 2D complètes (19 états d’animation)** générées en grille `8×9` transparente avec ancrage au sol : `idle`, `walk`, `run`, `jump`, `fall`, `landing`, `crouch`, `guard`, `light`, `heavy`, `combo`, `special`, `ultimate`, `hit`, `knockback`, `knockdown`, `getup`, `victory`, `defeat`.
 - **6 arènes illustrées en parallaxe 2D** : Temple des Ninjas, Ville Futuriste, Volcan Ardent, Forêt Mystique, Arène Céleste, Palais des Ombres.
 - **Moteur de combat 60 Hz fixe** : hitboxes/hurtboxes précises, combos, parades parfaites, projectiles, téléportations, ralentissement cinématique sur ultime, screen shake, ondes de choc et gestion des rounds.
+- **44 fiches de combat authored** : 17 slots de mouvements, 4 variantes spéciales à commandes distinctes, coûts individuels, jauges à ressources nommées, défense et données d'ultime intégrées au contrat du moteur.
 - **5 modes de jeu** : Combat Rapide, Tournoi (déblocages sauvegardés), Histoire (chapitres & dialogues), Entraînement (hitboxes debug & mannequin), Survie.
 - **Audio synthétique Web Audio API** : 27 effets sonores ninja/combat/pouvoirs/UI et 7 thèmes musicaux adaptatifs avec réglages de volume séparés.
 - **Compatibilité multiplateforme** :
@@ -28,7 +29,7 @@ Jeu de combat 2D Chibi Action multiplateforme propulsé par **Three.js**, **Type
 ```text
 /src
   /core          Types, sauvegarde LocalStorage, profils qualité Android, chargeur d'assets
-  /characters    Données des 44 combattants, stats, frame data, profils de commandes et dialogues Histoire
+  /characters    Registre de 67 combattants jouables, 44 fiches de combat authored, stats, frame data, ressources et profils de commandes
   /animations    Générateur de spritesheets Chibi cel-shading (19 animations) et animateur UV
   /stages        6 arènes illustrées avec couches de parallaxe et particules atmosphériques
   /combat        Moteur 60 Hz, ComboSystem par personnage, hitboxes/hurtboxes, parades, projectiles, KO, rounds
