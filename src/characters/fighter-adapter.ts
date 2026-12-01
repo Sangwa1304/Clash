@@ -99,6 +99,7 @@ export function adaptFighterDefinition(
     specialDesc: `${special.name} — ${definition.resource.mechanic}`,
     specialNames: [0, 1, 2, 3].map((index) => find(`-sp${index + 1}`).name),
     specialVariants: [0, 1, 2, 3].map((index) => frameMove(find(`-sp${index + 1}`), template.moves.special)),
+    commandProfile: undefined,
     ultimateName: definition.ultimate.name,
     ultimateDesc: definition.ultimate.condition,
     weaponType: weaponType(definition, template.weaponType),
