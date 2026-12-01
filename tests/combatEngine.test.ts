@@ -397,4 +397,70 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(p1.comboHitsDealt).toBeGreaterThanOrEqual(3);
     expect(vfx.getPoolStats().beamsTotal).toBeGreaterThanOrEqual(3);
   });
+
+
+  it('executes a backward dodge with invulnerability frames', () => {
+    const { engine } = createHarness();
+    const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
+    engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    const p1 = engine.actors![0];
+    p1.x = 0;
+    engine.actors![1].x = 1.5;
+
+    advanceFrames(engine, 1, emptyInput({ moveX: -1, left: true, justDashLeft: true }));
+    expect(p1.dodgeFrames).toBeGreaterThan(0);
+    expect(p1.invulnFrames).toBeGreaterThan(0);
+    expect(p1.vx).toBeLessThan(0);
+  });
+
+  it('opens a tap-parry window independently from holding guard', () => {
+    const { engine } = createHarness();
+    const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
+    const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    const defender = engine.actors![1];
+
+    advanceFrames(engine, 1, emptyInput(), emptyInput({ justGuard: true }));
+    expect(defender.parryFrames).toBeGreaterThan(0);
+    expect(defender.state).not.toBe('guard');
+  });
+
+  it('techs an incoming throw when Throw is tapped during its active window', () => {
+    const { engine, damageEvents } = createHarness();
+    const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
+    engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    const attacker = engine.actors![0];
+    const defender = engine.actors![1];
+    attacker.x = -0.55;
+    defender.x = 0.55;
+    attacker.activeMove = 'throw';
+    attacker.authoredActionMove = null;
+    attacker.state = 'heavy';
+    attacker.stateFrames = attacker.config.moves.throw!.startup - 1;
+
+    const hpBefore = defender.hp;
+    advanceFrames(engine, 1, emptyInput(), emptyInput({ throwBtn: true, justThrow: true }));
+    expect(defender.hp).toBe(hpBefore);
+    expect(damageEvents.some((event) => event.label === 'PROJECTION ÉCHAPPÉE !')).toBe(true);
+  });
+
+  it('rewards grounded heavy attacks that intercept an airborne opponent', () => {
+    const { engine, damageEvents } = createHarness();
+    const p1Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'kaito')!;
+    const p2Config = ORIGINAL_FIGHTERS.find((fighter) => fighter.id === 'tekko')!;
+    engine.startMatch(p1Config, p2Config, 'training', 128, 2, 99);
+    const attacker = engine.actors![0];
+    const defender = engine.actors![1];
+    attacker.x = -0.6;
+    defender.x = 0.6;
+    defender.y += 1.8;
+    defender.grounded = false;
+    defender.vy = 0;
+
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }));
+    advanceFrames(engine, attacker.config.moves.heavy.startup + attacker.config.moves.heavy.active + 2);
+    expect(damageEvents.some((event) => event.label === 'ANTI-AÉRIEN !')).toBe(true);
+  });
 });
