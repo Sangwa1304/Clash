@@ -586,6 +586,6 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(actor.transformed).toBe(false);
     expect(actor.animator.getMaterial().color.r).toBeCloseTo(1);
     expect(actor.animator.getMaterial().color.g).toBeCloseTo(1);
-    expect(vfx.getPoolStats().shockwavesTotal).toBeGreaterThan(8);
+    expect(vfx.getPoolStats().shockwavesTotal).toBeGreaterThan(10);
   });
 });
