@@ -710,8 +710,28 @@ h3,
   flex-direction: row-reverse;
 }
 
-.meter-box {
+.meter-column {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.meter-caption {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter-box {
+  width: 100%;
   height: 7px;
   background: rgba(10, 8, 20, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -722,15 +742,25 @@ h3,
 .meter-energy {
   height: 100%;
   background: #38bdf8;
+  transition: width 90ms linear, filter 120ms ease;
 }
+.meter-energy.resource-heat { background: linear-gradient(90deg, #f97316, #ef4444); }
+.meter-energy.resource-marks { background: linear-gradient(90deg, #8b5cf6, #c4b5fd); }
+.meter-energy.resource-charges { background: linear-gradient(90deg, #0ea5e9, #67e8f9); }
+.meter-energy.resource-stamina { background: linear-gradient(90deg, #22c55e, #bef264); }
+.meter-energy.resource-rage { background: linear-gradient(90deg, #dc2626, #fb923c); }
+.meter-energy.resource-solar { background: linear-gradient(90deg, #f59e0b, #fef08a); }
+.meter-energy.resource-concentration { background: linear-gradient(90deg, #6366f1, #a5b4fc); }
+.meter-energy.resource-overheated { background: #ef4444; filter: saturate(1.5) brightness(1.2); animation: resource-overheat-pulse 650ms ease-in-out infinite alternate; }
+@keyframes resource-overheat-pulse { from { opacity: 0.72; } to { opacity: 1; } }
 
 .meter-ult {
   height: 100%;
   background: linear-gradient(90deg, #f59e0b, #fef08a);
 }
 
-.meter-box-guard {
-  max-width: 68px;
+ .meter-box-guard {
+  flex: 0 0 68px;
 }
 
 .meter-guard {
@@ -1672,4 +1702,50 @@ h3,
   background: #100d1e;
   border-top: 1px solid var(--border-strong);
   pointer-events: auto;
+}
+
+
+/* Fighter-specific resource HUD: compact state line + mechanic-specific treatment */
+.resource-meter-column {
+  min-width: 0;
+  gap: 3px;
+}
+.resource-detail {
+  display: block;
+  min-height: 10px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.045em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.resource-layout-heat .resource-detail { color: #fb923c; }
+.resource-layout-marks .resource-detail,
+.resource-layout-charges .resource-detail { color: #c4b5fd; }
+.resource-layout-stamina .resource-detail { color: #86efac; }
+.resource-layout-rage .resource-detail { color: #fca5a5; }
+.resource-layout-solar .resource-detail { color: #fde68a; }
+.resource-layout-concentration .resource-detail { color: #7dd3fc; }
+.resource-detail.is-alert { color: #fb7185; animation: resource-alert-pulse 0.8s ease-in-out infinite alternate; }
+.resource-detail.is-primed { color: #fef08a; text-shadow: 0 0 8px rgba(250, 204, 21, 0.55); }
+.resource-layout-heat .meter-box { border-color: rgba(251, 146, 60, 0.45); }
+.resource-layout-marks .meter-box,
+.resource-layout-charges .meter-box { border-style: dashed; }
+.resource-layout-stamina .meter-box { border-radius: 999px; }
+.resource-layout-rage .meter-box { border-width: 2px; }
+.resource-layout-solar .meter-box { box-shadow: 0 0 8px rgba(250, 204, 21, 0.14); }
+.resource-layout-concentration .meter-box { border-radius: 2px; }
+@keyframes resource-alert-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-detail.is-alert { animation: none; }
+}
+@media (max-height: 540px), (max-width: 960px) {
+  .resource-detail { font-size: 7px; min-height: 8px; }
 }

@@ -123,7 +123,7 @@ export type AccessoryType =
 
 export type WeaponCategory = 'blade' | 'fist' | 'heavy' | 'wind';
 
-export type MoveKey = 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | 'throw' | 'airAttack';
+export type MoveKey = 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | 'throw' | 'airAttack' | 'runAttack' | 'groundAttack';
 
 export type InputAction =
   | 'left'
@@ -231,10 +231,40 @@ export interface FighterComboDefinition {
   windowFrames: number;
   energyCost?: number;
   ultCost?: number;
+  specialVariant?: number;
 }
 
 export interface FighterCommandProfile {
   combos: FighterComboDefinition[];
+}
+
+export interface FighterDefenseProfile {
+  guardReduction: number;
+  dodge: string;
+  parry: string;
+  antiAir: string;
+  throwEscape: string;
+  weakness: string;
+}
+
+export type FighterResourceKind =
+  | 'resonance' | 'heat' | 'marks' | 'charges'
+  | 'stamina' | 'rage' | 'solar' | 'concentration';
+
+export interface FighterResourceProfile {
+  name: string;
+  max: number;
+  initial: number;
+  regenPerSecond: number;
+  onHit: number;
+  onGuard: number;
+  mechanic: string;
+  kind?: FighterResourceKind;
+  onMove?: number;
+  onDamageTaken?: number;
+  maxStacks?: number;
+  overheatAt?: number;
+  overheatRelease?: number;
 }
 
 export interface FighterConfig {
@@ -257,6 +287,14 @@ export interface FighterConfig {
   techniqueRating: number;
   specialName: string;
   specialDesc: string;
+  specialNames?: string[];
+  specialVariants?: MoveFrameData[];
+  specialCosts?: number[];
+  /** Authored run and get-up attacks, selected by light/heavy input respectively. */
+  runAttacks?: [MoveFrameData, MoveFrameData];
+  groundAttacks?: [MoveFrameData, MoveFrameData];
+  resourceProfile?: FighterResourceProfile;
+  defenseProfile?: FighterDefenseProfile;
   ultimateName: string;
   ultimateDesc: string;
   weaponType: WeaponType;
@@ -338,6 +376,10 @@ export interface FighterRuntimeSnapshot {
   hp: number;
   maxHp: number;
   energy: number;
+  resourceMax: number;
+  resourceKind: FighterResourceKind;
+  resourceStacks: number;
+  resourceOverheated: boolean;
   ult: number;
   guardGauge: number;
   guardBroken: boolean;

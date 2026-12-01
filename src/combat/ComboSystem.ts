@@ -7,6 +7,7 @@ export interface ComboResolution {
   energyCost: number;
   ultCost: number;
   blocked: boolean;
+  pending: boolean;
 }
 interface BufferedToken { token: string; frame: number }
 const TOKEN_ORDER = ['forward', 'back', 'down', 'square', 'circle', 'triangle', 'cross'];
@@ -19,7 +20,7 @@ export class ComboSystem {
 
   public update(definitions: FighterComboDefinition[], input: InputState, facing: 1 | -1, energy: number, ultimate: number): ComboResolution {
     this.frame++;
-    const neutral: ComboResolution = { matched: false, action: null, combo: null, energyCost: 0, ultCost: 0, blocked: false };
+    const neutral: ComboResolution = { matched: false, action: null, combo: null, energyCost: 0, ultCost: 0, blocked: false, pending: false };
     if (!definitions.length) return neutral;
     const buttons: string[] = [];
     if (input.justLight) buttons.push('square');
@@ -50,14 +51,18 @@ export class ComboSystem {
       const energyCost = combo.energyCost ?? 0;
       const ultCost = combo.ultCost ?? 0;
       const blocked = energy < energyCost || ultimate < ultCost;
-      return { matched: true, action: blocked ? null : combo.action, combo, energyCost, ultCost, blocked };
+      return { matched: true, action: blocked ? null : combo.action, combo, energyCost, ultCost, blocked, pending: false };
     }
     const viable = this.history.some((_entry, index) => ordered.some((combo) => {
       const remaining = this.history.length - index;
       return combo.sequence.length > remaining && combo.sequence.slice(0, remaining).every((step, offset) => step === this.history[index + offset].token);
     }));
     if (!viable) this.history = ordered.some((combo) => combo.sequence[0] === token) ? [{ token, frame: this.frame }] : [];
-    return neutral;
+    const pending = this.history.length > 0 && ordered.some((combo) =>
+      combo.sequence.length > this.history.length &&
+      combo.sequence.slice(0, this.history.length).every((step, offset) => step === this.history[offset].token)
+    );
+    return { ...neutral, pending };
   }
 
   private expire(definitions: FighterComboDefinition[]): void {

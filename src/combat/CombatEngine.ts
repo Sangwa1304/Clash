@@ -55,6 +55,8 @@ export interface FighterActor {
   jumpsLeft: number;
   hp: number;
   energy: number;
+  resourceStacks: number;
+  overheatFrames: number;
   ult: number;
   guardGauge: number;
   guardBroken: boolean;
@@ -64,6 +66,9 @@ export interface FighterActor {
   state: AnimationState;
   stateFrames: number;
   activeMove: MoveKey | null;
+  authoredActionMove: MoveFrameData | null;
+  activeSpecialVariant: number;
+  pendingSpecialVariant: number | null;
   triggeredHitSlots: Set<number>;
   moveConnected: boolean;
   comboBuffer: boolean;
@@ -72,6 +77,9 @@ export interface FighterActor {
   invulnFrames: number;
   guardFrames: number;
   counterWindowFrames: number;
+  parryFrames: number;
+  dodgeFrames: number;
+  throwEscapeFrames: number;
   crouching: boolean;
   hitFlash: number;
   comboHitsReceived: number;
@@ -101,6 +109,8 @@ const MOVE_TO_ANIM: Record<MoveKey, AnimationState> = {
   ultimate: 'ultimate',
   throw: 'heavy',
   airAttack: 'light',
+  runAttack: 'combo',
+  groundAttack: 'heavy',
 };
 
 export class CombatEngine {
@@ -244,9 +254,9 @@ export class CombatEngine {
     const [a1, a2] = this.actors;
     this.resetActorForRound(a1, -3.5, 1);
     this.resetActorForRound(a2, 3.5, -1);
-    a1.energy = 100;
+    if ((a1.config.resourceProfile?.kind ?? 'resonance') === 'resonance') a1.energy = a1.config.resourceProfile?.max ?? 100;
+    if ((a2.config.resourceProfile?.kind ?? 'resonance') === 'resonance') a2.energy = a2.config.resourceProfile?.max ?? 100;
     a1.ult = 100;
-    a2.energy = 100;
     a2.ult = 100;
     this.clearProjectiles();
     this.phase = 'fight';
@@ -302,7 +312,9 @@ export class CombatEngine {
       grounded: true,
       jumpsLeft: config.doubleJump ? 2 : 1,
       hp: config.maxHp,
-      energy: this.mode === 'training' ? 100 : 25,
+      energy: this.mode === 'training' && (config.resourceProfile?.kind ?? 'resonance') === 'resonance' ? (config.resourceProfile?.max ?? 100) : (config.resourceProfile?.initial ?? 25),
+      resourceStacks: 0,
+      overheatFrames: 0,
       ult: this.mode === 'training' ? 100 : 0,
       guardGauge: 100,
       guardBroken: false,
@@ -312,6 +324,9 @@ export class CombatEngine {
       state: 'idle',
       stateFrames: 0,
       activeMove: null,
+      authoredActionMove: null,
+      activeSpecialVariant: 0,
+      pendingSpecialVariant: null,
       triggeredHitSlots: new Set(),
       moveConnected: false,
       comboBuffer: false,
@@ -320,6 +335,9 @@ export class CombatEngine {
       invulnFrames: 0,
       guardFrames: 0,
       counterWindowFrames: 0,
+      parryFrames: 0,
+      dodgeFrames: 0,
+      throwEscapeFrames: 0,
       crouching: false,
       hitFlash: 0,
       comboHitsReceived: 0,
@@ -342,6 +360,8 @@ export class CombatEngine {
     a.grounded = true;
     a.jumpsLeft = a.config.doubleJump ? 2 : 1;
     a.hp = a.config.maxHp;
+    a.resourceStacks = 0;
+    a.overheatFrames = 0;
     a.guardGauge = 100;
     a.guardBroken = false;
     a.transformed = false;
@@ -349,6 +369,9 @@ export class CombatEngine {
     a.state = 'idle';
     a.stateFrames = 0;
     a.activeMove = null;
+    a.authoredActionMove = null;
+    a.activeSpecialVariant = 0;
+    a.pendingSpecialVariant = null;
     a.triggeredHitSlots.clear();
     a.moveConnected = false;
     a.comboBuffer = false;
@@ -357,6 +380,9 @@ export class CombatEngine {
     a.invulnFrames = 0;
     a.guardFrames = 0;
     a.counterWindowFrames = 0;
+    a.parryFrames = 0;
+    a.dodgeFrames = 0;
+    a.throwEscapeFrames = 0;
     a.crouching = false;
     a.hitFlash = 0;
     a.comboHitsReceived = 0;
@@ -381,7 +407,7 @@ export class CombatEngine {
     this.resetActorForRound(this.actors[1], 3.5, -1);
 
     if (this.mode === 'training') {
-      this.actors[0].energy = 100;
+      if ((this.actors[0].config.resourceProfile?.kind ?? 'resonance') === 'resonance') this.actors[0].energy = this.actors[0].config.resourceProfile?.max ?? 100;
       this.actors[0].ult = 100;
       this.phase = 'fight';
       this.announce('ENTRAÎNEMENT', 'Libre', 75);
@@ -450,7 +476,98 @@ export class CombatEngine {
     a.animator.setHitFlash(a.hitFlash);
   }
 
+  private getResourceKind(a: FighterActor): NonNullable<FighterConfig['resourceProfile']>['kind'] {
+    return a.config.resourceProfile?.kind ?? 'resonance';
+  }
+
+  private gainEnergy(a: FighterActor, amount: number, source: 'hit' | 'guard' | 'damage' | 'passive' = 'hit'): void {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const profile = a.config.resourceProfile;
+    const max = profile?.max ?? 100;
+    const kind = this.getResourceKind(a);
+    const adjusted = source === 'damage' ? (profile?.onDamageTaken ?? amount) : amount;
+    a.energy = Math.min(max, a.energy + adjusted);
+
+    if ((kind === 'marks' || kind === 'rage') && (source === 'hit' || source === 'guard' || source === 'damage')) {
+      a.resourceStacks = Math.min(profile?.maxStacks ?? 4, a.resourceStacks + 1);
+    }
+    if (kind === 'heat' && a.energy >= (profile?.overheatAt ?? 90)) {
+      a.overheatFrames = Math.max(a.overheatFrames, 120);
+    }
+  }
+
+  private getSpecialCost(a: FighterActor): number {
+    const variant = a.pendingSpecialVariant ?? a.activeSpecialVariant;
+    const baseCost = a.config.specialCosts?.[variant] ?? 25;
+    if (this.getResourceKind(a) === 'marks' && a.resourceStacks > 0) {
+      return Math.max(8, baseCost - a.resourceStacks * 2);
+    }
+    if (this.getResourceKind(a) === 'rage' && a.resourceStacks > 0) {
+      return Math.max(8, baseCost - a.resourceStacks * 3);
+    }
+    if (this.getResourceKind(a) === 'solar' && a.energy >= (a.config.resourceProfile?.max ?? 100) * 0.9) {
+      return Math.max(8, Math.round(baseCost * 0.8));
+    }
+    return baseCost;
+  }
+
+  private canUseSpecial(a: FighterActor): boolean {
+    if (this.getResourceKind(a) === 'heat') {
+      const profile = a.config.resourceProfile;
+      return a.overheatFrames <= 0 && a.energy < (profile?.overheatAt ?? 90);
+    }
+    return a.energy >= this.getSpecialCost(a);
+  }
+
+  private spendResource(a: FighterActor, amount: number): void {
+    if (this.getResourceKind(a) === 'heat') {
+      this.gainEnergy(a, amount, 'hit');
+      return;
+    }
+    a.energy = Math.max(0, a.energy - amount);
+  }
+
+  private updateResource(a: FighterActor): void {
+    const profile = a.config.resourceProfile;
+    const kind = this.getResourceKind(a);
+    const regen = (profile?.regenPerSecond ?? 4) / 60;
+    if (kind === 'heat') {
+      a.energy = Math.max(0, a.energy - regen);
+      if (a.overheatFrames > 0) {
+        a.overheatFrames--;
+        if (a.overheatFrames === 0 && a.energy > (profile?.overheatRelease ?? 40)) a.overheatFrames = 1;
+      }
+      if (a.energy <= (profile?.overheatRelease ?? 40)) a.overheatFrames = 0;
+      else if (a.overheatFrames === 0 && a.energy >= (profile?.overheatAt ?? 90)) a.overheatFrames = 120;
+      return;
+    }
+    if (kind === 'concentration' && a.activeMove) {
+      a.energy = Math.max(0, a.energy - (profile?.onMove ?? 1) / 60);
+      return;
+    }
+    if (kind === 'stamina' && a.activeMove) return;
+    if (kind === 'charges' && a.dashTimer > 0) {
+      this.gainEnergy(a, (profile?.onMove ?? 1) / 60, 'passive');
+      return;
+    }
+    this.gainEnergy(a, regen * (kind === 'solar' ? 1.25 : 1), 'passive');
+  }
+
+  private getResourceStacks(a: FighterActor): number {
+    const profile = a.config.resourceProfile;
+    const kind = this.getResourceKind(a);
+    if (kind === 'charges' || kind === 'solar') {
+      const maxStacks = profile?.maxStacks ?? 4;
+      return Math.min(maxStacks, Math.floor(a.energy / Math.max(1, (profile?.max ?? 100) / maxStacks)));
+    }
+    return a.resourceStacks;
+  }
+
   private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
+    if (key === 'runAttack' || key === 'groundAttack') return a.authoredActionMove ?? a.config.moves.heavy;
+    if (key === 'special' && a.config.specialVariants?.length) {
+      return a.config.specialVariants[a.activeSpecialVariant] ?? a.config.specialVariants[0];
+    }
     return a.config.moves[key] ?? a.config.moves.light;
   }
 
@@ -555,7 +672,7 @@ export class CombatEngine {
 
     // Passive energy, guard gauge recovery & training auto-regen
     for (const a of [a1, a2]) {
-      a.energy = Math.min(100, a.energy + 0.035);
+      this.updateResource(a);
       if (a.state !== 'guard' && !a.guardBroken) {
         a.guardGauge = Math.min(100, a.guardGauge + 0.22);
       }
@@ -565,7 +682,7 @@ export class CombatEngine {
       if (a2.stunFrames === 0 && a2.state !== 'hit' && a2.state !== 'knockback') {
         a2.hp = Math.min(a2.config.maxHp, a2.hp + 0.35);
       }
-      a1.energy = Math.max(a1.energy, 100);
+      if ((a1.config.resourceProfile?.kind ?? 'resonance') === 'resonance') a1.energy = a1.config.resourceProfile?.max ?? 100;
       a1.ult = Math.max(a1.ult, 100);
     } else {
       this.secondAccum += FIXED_STEP;
@@ -597,6 +714,23 @@ export class CombatEngine {
   }
 
   private stepFighter(a: FighterActor, opp: FighterActor, input: InputState): void {
+    // Throw escape: tap Throw during the opponent's throw startup/active frames at close range.
+    if (input.justThrow && opp.activeMove === 'throw') {
+      const incomingThrow = this.getMoveData(opp, 'throw');
+      const inThrowWindow = opp.stateFrames <= incomingThrow.startup + incomingThrow.active;
+      if (inThrowWindow && Math.abs(a.x - opp.x) <= 1.8) {
+        a.throwEscapeFrames = 8;
+        input.justThrow = false;
+        input.throwBtn = false;
+        this.announce('ÉCHAPPÉE DE PROJECTION !', a.config.name, 20);
+      }
+    }
+
+    // A fresh guard press opens a short, independent parry window.
+    if (input.justGuard && a.grounded && !a.guardBroken && !['hit', 'knockback', 'knockdown'].includes(a.state)) {
+      a.parryFrames = 8;
+    }
+
     const resolution = this.comboSystems[a.index].update(
       a.config.commandProfile?.combos ?? [], input, a.facing, a.energy, a.ult
     );
@@ -609,6 +743,7 @@ export class CombatEngine {
       input.guard = false;
       input.jump = false;
       if (resolution.action === 'special') {
+        a.pendingSpecialVariant = resolution.combo?.specialVariant ?? 0;
         input.justSpecial = true;
         input.special = true;
         this.announce(resolution.combo?.name.toUpperCase() ?? a.config.specialName.toUpperCase(), a.config.name, 28);
@@ -622,14 +757,14 @@ export class CombatEngine {
         input.justTransform = true;
         input.transformBtn = true;
       } else if (resolution.action === 'counter' && !resolution.blocked) {
-        a.energy = Math.max(0, a.energy - resolution.energyCost);
+        this.spendResource(a, resolution.energyCost);
         a.counterWindowFrames = Math.max(a.counterWindowFrames, 24);
         a.invulnFrames = Math.max(a.invulnFrames, 3);
         this.vfx.spawnShockwave(a.x, a.y + 1, 0xfacc15, 1.65);
         this.audio.playSfx('parry');
         this.announce('CONTRE PRÉPARÉ', a.config.name, 24);
       } else if (resolution.action === 'permutation' && !resolution.blocked && a.grounded && !['hit', 'knockback', 'knockdown', 'getup'].includes(a.state)) {
-        a.energy = Math.max(0, a.energy - resolution.energyCost);
+        this.spendResource(a, resolution.energyCost);
         a.x = THREE.MathUtils.clamp(opp.x - a.facing * 1.35, -ARENA_HALF_WIDTH + 0.5, ARENA_HALF_WIDTH - 0.5);
         a.facing = opp.x >= a.x ? 1 : -1;
         a.invulnFrames = Math.max(a.invulnFrames, 12);
@@ -641,10 +776,23 @@ export class CombatEngine {
         this.vfx.spawnHitSparks(a.x, a.y + 1, a.config.palette.hexAccent, 12, 6);
         this.announce(resolution.combo?.name.toUpperCase() ?? 'PERMUTATION', a.config.name, 24);
       }
+    } else if (resolution.pending) {
+      // Hold command prefixes in the combo buffer instead of firing their first normal attack.
+      input.justLight = false;
+      input.justHeavy = false;
+      input.justGuard = false;
+      input.justJump = false;
+      input.light = false;
+      input.heavy = false;
+      input.guard = false;
+      input.jump = false;
     }
     a.stateFrames++;
     if (a.invulnFrames > 0) a.invulnFrames--;
     if (a.counterWindowFrames > 0) a.counterWindowFrames--;
+    if (a.parryFrames > 0) a.parryFrames--;
+    if (a.dodgeFrames > 0) a.dodgeFrames--;
+    if (a.throwEscapeFrames > 0) a.throwEscapeFrames--;
     if (a.hitFlash > 0) a.hitFlash = Math.max(0, a.hitFlash - FIXED_STEP * 6);
     if (a.comboResetTimer > 0) {
       a.comboResetTimer--;
@@ -662,6 +810,8 @@ export class CombatEngine {
       if (a.transformFrames <= 0) {
         a.transformed = false;
         a.animator.setTransformTint(null);
+        this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.transformation?.auraColorHex ?? a.config.palette.hexAccent, 2.4);
+        this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexAccent, 8, 4.5);
       }
     }
 
@@ -704,6 +854,15 @@ export class CombatEngine {
 
     if (a.state === 'getup') {
       a.vx = 0;
+      if (input.justLight || input.justHeavy) {
+        const slot = input.justHeavy ? 1 : 0;
+        const move = a.config.groundAttacks?.[slot];
+        if (move) {
+          this.startAttack(a, opp, 'groundAttack', move);
+          this.applyPhysics(a);
+          return;
+        }
+      }
       if (a.stateFrames >= 16) {
         this.setActorState(a, 'idle');
       }
@@ -757,6 +916,7 @@ export class CombatEngine {
       // Cancel airAttack cleanly on landing
       if (a.activeMove === 'airAttack' && a.grounded) {
         a.activeMove = null;
+        a.authoredActionMove = null;
         this.setActorState(a, 'landing');
         return;
       }
@@ -769,6 +929,7 @@ export class CombatEngine {
 
       if (a.stateFrames >= total) {
         a.activeMove = null;
+        a.authoredActionMove = null;
         this.setActorState(a, a.grounded ? 'idle' : 'fall');
       }
       return;
@@ -816,6 +977,18 @@ export class CombatEngine {
       return;
     }
 
+    // Authored running attacks: light selects the fast route, heavy the launcher route.
+    const moveDirForAttack = Math.abs(input.moveX) > 0.15 ? input.moveX : input.right ? 1 : input.left ? -1 : 0;
+    const isRunningAttack = a.grounded && (a.dashTimer > 0 || Math.abs(moveDirForAttack) > 0.85);
+    if (isRunningAttack && (input.justLight || input.justHeavy)) {
+      const move = a.config.runAttacks?.[input.justHeavy ? 1 : 0];
+      if (move) {
+        this.startAttack(a, opp, 'runAttack', move);
+        this.applyPhysics(a);
+        return;
+      }
+    }
+
     // Grounded Attack Triggers (with 6-frame input buffer consumption)
     const buffered = a.bufferedInput?.action;
     if ((input.justUltimate || buffered === 'ultimate') && a.ult >= 100) {
@@ -824,7 +997,7 @@ export class CombatEngine {
       this.applyPhysics(a);
       return;
     }
-    if ((input.justSpecial || buffered === 'special') && a.energy >= 25) {
+    if ((input.justSpecial || buffered === 'special') && this.canUseSpecial(a)) {
       a.bufferedInput = null;
       this.startAttack(a, opp, 'special');
       this.applyPhysics(a);
@@ -869,6 +1042,13 @@ export class CombatEngine {
       const dir = input.justDashRight ? 1 : -1;
       a.dashTimer = 18;
       a.lastDashDir = dir;
+      // A backward dash is a true evasive dodge with a short invulnerability window.
+      if (dir === -a.facing && a.grounded && !a.guardBroken) {
+        a.dodgeFrames = Math.max(a.dodgeFrames, 8);
+        a.invulnFrames = Math.max(a.invulnFrames, 8);
+        a.vx = dir * a.config.runSpeed * 1.35;
+        this.announce('ESQUIVE !', a.config.name, 12);
+      }
       this.audio.playSfx('dash');
       this.vfx.spawnDustPuff(a.x, a.y, -dir, 5);
     }
@@ -909,11 +1089,11 @@ export class CombatEngine {
     if (!tf || a.transformed || !a.grounded) return false;
     const wantsTf = input.justTransform || a.bufferedInput?.action === 'transform';
     if (!wantsTf) return false;
-    if (a.energy < tf.energyCost && this.mode !== 'training') return false;
+    if (this.getResourceKind(a) === 'heat' ? !this.canUseSpecial(a) : a.energy < tf.energyCost && this.mode !== 'training') return false;
 
     a.bufferedInput = null;
     if (this.mode !== 'training') {
-      a.energy = Math.max(0, a.energy - tf.energyCost);
+      this.spendResource(a, tf.energyCost);
     }
     a.transformed = true;
     a.transformFrames = tf.durationFrames;
@@ -938,7 +1118,7 @@ export class CombatEngine {
       this.startAttack(a, opp, 'ultimate');
       return true;
     }
-    if (cancelInto.includes('special') && (input.justSpecial || buf === 'special') && a.energy >= 25) {
+    if (cancelInto.includes('special') && (input.justSpecial || buf === 'special') && this.canUseSpecial(a)) {
       a.bufferedInput = null;
       this.startAttack(a, opp, 'special');
       return true;
@@ -957,9 +1137,14 @@ export class CombatEngine {
     return false;
   }
 
-  private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey): void {
+  private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey, authoredMove?: MoveFrameData): void {
     a.facing = opp.x >= a.x ? 1 : -1;
     a.activeMove = moveKey;
+    a.authoredActionMove = authoredMove ?? null;
+    if (moveKey === 'special') {
+      a.activeSpecialVariant = a.pendingSpecialVariant ?? 0;
+      a.pendingSpecialVariant = null;
+    }
     a.triggeredHitSlots.clear();
     a.moveConnected = false;
     a.comboBuffer = false;
@@ -973,7 +1158,9 @@ export class CombatEngine {
     const weaponCat = a.config.weaponCategory ?? inferWeaponCategory(a.config.weaponType);
 
     if (moveKey === 'special') {
-      a.energy = Math.max(0, a.energy - 25);
+      this.spendResource(a, this.getSpecialCost(a));
+      if (this.getResourceKind(a) === 'marks' && a.resourceStacks > 0) a.resourceStacks--;
+      if (this.getResourceKind(a) === 'rage' && a.resourceStacks > 0) a.resourceStacks = 0;
       this.audio.playSfx('charge');
       this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.palette.hexPrimary, 1.8);
     } else if (moveKey === 'ultimate') {
@@ -987,6 +1174,10 @@ export class CombatEngine {
     } else if (moveKey === 'throw') {
       this.audio.playSfx('dash');
     } else {
+      const resourceKind = this.getResourceKind(a);
+      const actionCost = a.config.resourceProfile?.onMove ?? 0;
+      if (resourceKind === 'heat') this.gainEnergy(a, actionCost, 'hit');
+      else if (resourceKind === 'stamina' || resourceKind === 'concentration') a.energy = Math.max(0, a.energy - actionCost);
       this.audio.playWeaponSfx(weaponCat, moveKey === 'heavy');
     }
   }
@@ -1136,11 +1327,12 @@ export class CombatEngine {
         move.blockstun,
         isFinalHit && (attacker.activeMove === 'heavy' || attacker.activeMove === 'ultimate' || Boolean(move.isLauncher)),
         attacker.activeMove === 'ultimate',
-        Boolean(move.isThrow)
+        Boolean(move.isThrow),
+        attacker.config.resourceProfile?.onHit ?? move.energyGain,
+        !defender.grounded && (attacker.activeMove === 'heavy' || attacker.activeMove === 'runAttack' || Boolean(move.isLauncher))
       );
 
       if (hitSlot === 0) {
-        attacker.energy = Math.min(100, attacker.energy + move.energyGain);
         attacker.ult = Math.min(100, attacker.ult + move.ultGain);
       }
     }
@@ -1204,7 +1396,8 @@ export class CombatEngine {
           p.blockstun,
           p.isUltimate,
           p.isUltimate,
-          false
+          false,
+          attacker.config.resourceProfile?.onHit ?? 0
         );
         this.vfx.spawnHitSparks(p.x, p.y, p.colorHex, p.isUltimate ? 22 : 12, 8);
         if (p.isUltimate) this.vfx.spawnShockwave(p.x, p.y, p.colorHex, 3.8);
@@ -1231,20 +1424,42 @@ export class CombatEngine {
     blockstun: number,
     launchOrHeavy: boolean,
     isUltimate: boolean,
-    isThrow: boolean
+    isThrow: boolean,
+    attackerResourceGain = 0,
+    isAntiAir = false
   ): void {
     if (defender.invulnFrames > 0 || defender.state === 'knockdown') return;
+
+    if (isThrow && defender.throwEscapeFrames > 0) {
+      defender.throwEscapeFrames = 0;
+      attacker.activeMove = null;
+      attacker.authoredActionMove = null;
+      defender.activeMove = null;
+      defender.authoredActionMove = null;
+      defender.counterWindowFrames = 18;
+      attacker.stunFrames = 8;
+      defender.stunFrames = 5;
+      this.setActorState(attacker, 'hit', true);
+      this.setActorState(defender, 'hit', true);
+      this.hitstopFrames = 4;
+      this.gainEnergy(defender, 10);
+      this.audio.playSfx('parry');
+      this.vfx.spawnShockwave(defender.x, defender.y + 1, 0x38bdf8, 1.8);
+      this.events.onDamageNumber(defender.x, defender.y + 2.2, 0, 'PROJECTION ÉCHAPPÉE !');
+      return;
+    }
 
     const pushDir = attacker.x <= defender.x ? 1 : -1;
     const isGuarding = !isThrow && defender.state === 'guard' && defender.facing !== pushDir && !defender.guardBroken;
 
     if (isGuarding) {
-      const isParry = defender.guardFrames <= 8;
+      const isParry = defender.parryFrames > 0 || defender.guardFrames <= 8;
       if (isParry) {
+        defender.parryFrames = 0;
         defender.counterWindowFrames = 24;
         defender.vx = pushDir * kbX * 0.35;
         defender.stunFrames = 2;
-        defender.energy = Math.min(100, defender.energy + 18);
+        this.gainEnergy(defender, 18);
         this.hitstopFrames = 5;
         this.audio.playSfx('parry');
         this.vfx.spawnShockwave(defender.x + defender.facing * 0.4, defender.y + 1.0, 0xfacc15, 1.8);
@@ -1252,11 +1467,13 @@ export class CombatEngine {
         return;
       }
 
-      const chip = rawDamage * 0.18;
+      const guardReduction = defender.config.defenseProfile?.guardReduction;
+      const chipRatio = guardReduction === undefined ? 0.18 : 1 - THREE.MathUtils.clamp(guardReduction, 0, 100) / 100;
+      const chip = rawDamage * chipRatio;
       defender.hp = Math.max(1, defender.hp - chip);
       defender.guardGauge = Math.max(0, defender.guardGauge - guardDamage);
       defender.vx = pushDir * kbX * 0.7;
-      defender.energy = Math.min(100, defender.energy + 6);
+      this.gainEnergy(defender, defender.config.resourceProfile?.onGuard ?? 6, 'guard');
 
       if (defender.guardGauge <= 0) {
         // Guard Break!
@@ -1279,6 +1496,9 @@ export class CombatEngine {
       return;
     }
 
+    // Confirmed hits feed the attacker's fighter-specific resource profile (melee or projectile).
+    this.gainEnergy(attacker, attackerResourceGain, 'hit');
+
     // Counter-hit detection (interrupting startup/active or parry riposte window)
     const defMove = defender.activeMove ? this.getMoveData(defender, defender.activeMove) : null;
     const defenderInAttackFrames =
@@ -1290,15 +1510,16 @@ export class CombatEngine {
     const atkMult = attacker.transformed && attacker.config.transformation ? attacker.config.transformation.damageMult : 1;
     const defMult = defender.transformed && defender.config.transformation ? defender.config.transformation.defenseMult : 1;
     const counterMult = isCounterHit ? 1.25 : 1;
+    const antiAirMult = isAntiAir ? 1.2 : 1;
     const scale = Math.max(0.45, 1 - defender.comboHitsReceived * 0.08);
-    const dmg = rawDamage * atkMult * defMult * counterMult * scale;
+    const dmg = rawDamage * atkMult * defMult * counterMult * antiAirMult * scale;
 
     // Hyper-armor check (beaten by Ultimate & Throws)
     const hasArmor = Boolean(defMove?.hasArmor) && !isUltimate && !isThrow;
 
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.hitFlash = 1;
-    defender.energy = Math.min(100, defender.energy + 7);
+    this.gainEnergy(defender, defender.config.resourceProfile?.onDamageTaken ?? 7, 'damage');
     defender.ult = Math.min(100, defender.ult + 9);
     attacker.ult = Math.min(100, attacker.ult + 6);
 
@@ -1309,6 +1530,8 @@ export class CombatEngine {
 
     const popLabel = isThrow
       ? 'PROJECTION !'
+      : isAntiAir
+      ? 'ANTI-AÉRIEN !'
       : isCounterHit
       ? 'CONTRE !'
       : attacker.comboHitsDealt >= 2
@@ -1546,6 +1769,10 @@ export class CombatEngine {
         hp: a.hp,
         maxHp: a.config.maxHp,
         energy: a.energy,
+        resourceMax: a.config.resourceProfile?.max ?? 100,
+        resourceKind: this.getResourceKind(a) ?? 'resonance',
+        resourceStacks: this.getResourceStacks(a),
+        resourceOverheated: this.getResourceKind(a) === 'heat' && (a.overheatFrames > 0 || a.energy >= (a.config.resourceProfile?.overheatAt ?? 90)),
         ult: a.ult,
         guardGauge: a.guardGauge,
         guardBroken: a.guardBroken,

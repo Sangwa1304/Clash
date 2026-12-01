@@ -6,6 +6,7 @@ import { QualityManager } from '../core/QualityManager';
 import { SaveSystem } from '../core/SaveSystem';
 import {
   AIDifficulty,
+  FighterConfig,
   FighterId,
   FighterRuntimeSnapshot,
   GamepadBindings,
@@ -107,9 +108,13 @@ export class UIManager {
     p2Hp: HTMLElement;
     p2Trail: HTMLElement;
     p1Energy: HTMLElement;
+    p1ResourceLabel: HTMLElement;
+    p1ResourceDetail: HTMLElement;
     p1Ult: HTMLElement;
     p1Guard: HTMLElement;
     p2Energy: HTMLElement;
+    p2ResourceLabel: HTMLElement;
+    p2ResourceDetail: HTMLElement;
     p2Ult: HTMLElement;
     p2Guard: HTMLElement;
     p1Rounds: HTMLElement;
@@ -285,9 +290,9 @@ export class UIManager {
                   <div id="hud-p1-hp" class="hp-bar-fill" style="width:100%"></div>
                 </div>
                 <div class="sub-meters">
-                  <div class="meter-box"><div id="hud-p1-energy" class="meter-energy" style="width:25%"></div></div>
-                  <div class="meter-box"><div id="hud-p1-ult" class="meter-ult" style="width:0%"></div></div>
-                  <div class="meter-box meter-box-guard"><div id="hud-p1-guard" class="meter-guard" style="width:100%"></div></div>
+                  <div class="meter-column resource-meter-column"><span id="hud-p1-resource-label" class="meter-caption">ÉNERGIE</span><div class="meter-box"><div id="hud-p1-energy" class="meter-energy" style="width:25%"></div></div><span id="hud-p1-resource-detail" class="resource-detail" aria-live="polite"></span></div>
+                  <div class="meter-column"><span class="meter-caption">ULTIME</span><div class="meter-box"><div id="hud-p1-ult" class="meter-ult" style="width:0%"></div></div></div>
+                  <div class="meter-column meter-box-guard"><span class="meter-caption">GARDE</span><div class="meter-box"><div id="hud-p1-guard" class="meter-guard" style="width:100%"></div></div></div>
                 </div>
               </div>
 
@@ -312,9 +317,9 @@ export class UIManager {
                   <div id="hud-p2-hp" class="hp-bar-fill" style="width:100%"></div>
                 </div>
                 <div class="sub-meters">
-                  <div class="meter-box"><div id="hud-p2-energy" class="meter-energy" style="width:25%"></div></div>
-                  <div class="meter-box"><div id="hud-p2-ult" class="meter-ult" style="width:0%"></div></div>
-                  <div class="meter-box meter-box-guard"><div id="hud-p2-guard" class="meter-guard" style="width:100%"></div></div>
+                  <div class="meter-column resource-meter-column"><span id="hud-p2-resource-label" class="meter-caption">ÉNERGIE</span><div class="meter-box"><div id="hud-p2-energy" class="meter-energy" style="width:25%"></div></div><span id="hud-p2-resource-detail" class="resource-detail" aria-live="polite"></span></div>
+                  <div class="meter-column"><span class="meter-caption">ULTIME</span><div class="meter-box"><div id="hud-p2-ult" class="meter-ult" style="width:0%"></div></div></div>
+                  <div class="meter-column meter-box-guard"><span class="meter-caption">GARDE</span><div class="meter-box"><div id="hud-p2-guard" class="meter-guard" style="width:100%"></div></div></div>
                 </div>
               </div>
             </div>
@@ -385,9 +390,13 @@ export class UIManager {
       p2Hp: this.root.querySelector('#hud-p2-hp')!,
       p2Trail: this.root.querySelector('#hud-p2-trail')!,
       p1Energy: this.root.querySelector('#hud-p1-energy')!,
+      p1ResourceLabel: this.root.querySelector('#hud-p1-resource-label')!,
+      p1ResourceDetail: this.root.querySelector('#hud-p1-resource-detail')!,
       p1Ult: this.root.querySelector('#hud-p1-ult')!,
       p1Guard: this.root.querySelector('#hud-p1-guard')!,
       p2Energy: this.root.querySelector('#hud-p2-energy')!,
+      p2ResourceLabel: this.root.querySelector('#hud-p2-resource-label')!,
+      p2ResourceDetail: this.root.querySelector('#hud-p2-resource-detail')!,
       p2Ult: this.root.querySelector('#hud-p2-ult')!,
       p2Guard: this.root.querySelector('#hud-p2-guard')!,
       p1Rounds: this.root.querySelector('#hud-p1-rounds')!,
@@ -1744,8 +1753,55 @@ export class UIManager {
     this.hudRefs.p2Hp.style.width = `${p2Pct}%`;
     this.hudRefs.p2Trail.style.width = `${this.p2TrailHp}%`;
 
-    this.hudRefs.p1Energy.style.width = `${p1.energy}%`;
-    this.hudRefs.p2Energy.style.width = `${p2.energy}%`;
+    const updateResourceHud = (
+      bar: HTMLElement,
+      label: HTMLElement,
+      detail: HTMLElement,
+      fighter: FighterConfig,
+      runtime: FighterRuntimeSnapshot
+    ) => {
+      const percent = Math.max(0, Math.min(100, (runtime.energy / Math.max(1, runtime.resourceMax)) * 100));
+      bar.style.width = `${percent}%`;
+      const kind = runtime.resourceKind;
+      for (const resourceKind of ['resonance', 'heat', 'marks', 'charges', 'stamina', 'rage', 'solar', 'concentration']) {
+        bar.classList.toggle(`resource-${resourceKind}`, kind === resourceKind);
+      }
+      const column = bar.closest('.resource-meter-column');
+      if (column) {
+        for (const resourceKind of ['resonance', 'heat', 'marks', 'charges', 'stamina', 'rage', 'solar', 'concentration']) {
+          column.classList.toggle(`resource-layout-${resourceKind}`, kind === resourceKind);
+        }
+        column.classList.toggle('resource-state-overheated', runtime.resourceOverheated);
+      }
+      bar.classList.toggle('resource-overheated', runtime.resourceOverheated);
+      const profile = fighter.resourceProfile;
+      const resourceName = profile?.name ?? 'ÉNERGIE';
+      const stacks = runtime.resourceStacks;
+      const shortLabels: Record<string, string> = {
+        resonance: 'RÉSONANCE', heat: 'CHALEUR', marks: 'MARQUES', charges: 'CHARGES',
+        stamina: 'ENDURANCE', rage: 'RAGE', solar: 'SOLEIL', concentration: 'FOCUS',
+      };
+      label.textContent = shortLabels[kind] ?? resourceName.toLocaleUpperCase('fr-FR');
+      label.title = profile?.mechanic ?? 'Jauge d’énergie';
+      const statusByKind: Record<string, string> = {
+        resonance: `${Math.round(percent)}% disponible`,
+        heat: runtime.resourceOverheated ? 'SURCHAUFFE · SPÉCIALES BLOQUÉES' : `${Math.round(percent)}% chaleur`,
+        marks: `${stacks} sceau${stacks === 1 ? '' : 'x'}`,
+        charges: `${stacks} charge${stacks === 1 ? '' : 's'}`,
+        stamina: `${Math.round(percent)}% endurance`,
+        rage: `${stacks} palier${stacks === 1 ? '' : 's'} de rage`,
+        solar: percent >= 90 ? 'PLEIN SOLEIL · BONUS ACTIF' : `${Math.round(percent)}% solaire`,
+        concentration: `${Math.round(percent)}% concentration`,
+      };
+      detail.textContent = statusByKind[kind] ?? resourceName;
+      detail.title = profile?.mechanic ?? resourceName;
+      detail.classList.toggle('is-alert', runtime.resourceOverheated);
+      detail.classList.toggle('is-primed', kind === 'solar' && percent >= 90);
+      detail.setAttribute('aria-label', `${resourceName} : ${statusByKind[kind] ?? Math.round(percent) + '%'}`);
+      label.setAttribute('aria-label', `${resourceName}, ${Math.round(percent)} pour cent`);
+    };
+    updateResourceHud(this.hudRefs.p1Energy, this.hudRefs.p1ResourceLabel, this.hudRefs.p1ResourceDetail, f1, p1);
+    updateResourceHud(this.hudRefs.p2Energy, this.hudRefs.p2ResourceLabel, this.hudRefs.p2ResourceDetail, f2, p2);
     this.hudRefs.p1Ult.style.width = `${p1.ult}%`;
     this.hudRefs.p2Ult.style.width = `${p2.ult}%`;
     this.hudRefs.p1Guard.style.width = `${p1.guardGauge}%`;

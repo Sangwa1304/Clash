@@ -6,7 +6,8 @@ import {
   validateFighterSheet,
 } from '../src/characters/registry';
 import { ORIGINAL_FIGHTERS } from '../src/characters/sheets/originals';
-import { characterRegistry, getFighterById, getFighterCount } from '../src/characters/roster';
+import { AUTHORED_FIGHTER_COUNT, characterRegistry, getFighterById, getFighterCount } from '../src/characters/roster';
+import { FIGHTERS as AUTHORED_FIGHTERS } from '../src/characters/fighter-roster';
 import { FighterConfig } from '../src/core/types';
 
 function makeMockFighter(id: string, universe: string, index: number): FighterConfig {
@@ -25,7 +26,8 @@ function makeMockFighter(id: string, universe: string, index: number): FighterCo
 
 describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
   it('registers the full roster and validates the original fighter sheets', () => {
-    expect(getFighterCount()).toBe(44);
+    expect(AUTHORED_FIGHTER_COUNT).toBe(44);
+    expect(getFighterCount()).toBe(67);
     expect(characterRegistry.getUniverses()).toContain('original');
 
     for (const fighter of ORIGINAL_FIGHTERS) {
@@ -42,6 +44,31 @@ describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
       expect(check.balanceScore).toBeGreaterThanOrEqual(55);
       expect(check.balanceScore).toBeLessThanOrEqual(95);
     }
+  });
+
+
+  it('makes every non-legacy authored fighter playable through the engine contract', () => {
+    for (const authored of AUTHORED_FIGHTERS) {
+      const playable = getFighterById(authored.id);
+      expect(playable.id).toBe(authored.id);
+      expect(playable.moves.light.startup).toBeGreaterThan(0);
+      expect(playable.moves.heavy.damage).toBeGreaterThan(0);
+      expect(playable.moves.special.damage).toBeGreaterThan(0);
+      expect(playable.moves.ultimate.damage).toBeGreaterThan(20);
+      expect(playable.defenseProfile?.guardReduction).toBe(authored.defense.guardReduction);
+      expect(playable.specialVariants).toHaveLength(4);
+      expect(playable.specialCosts).toHaveLength(4);
+      expect(playable.runAttacks).toHaveLength(2);
+      expect(playable.groundAttacks).toHaveLength(2);
+      expect(playable.runAttacks?.[0].damage).toBeGreaterThan(0);
+      expect(playable.groundAttacks?.[1].startup).toBeGreaterThan(0);
+      expect(playable.resourceProfile?.name).toBe(authored.resource.name);
+      expect(playable.resourceProfile?.initial).toBe(authored.resource.initial);
+      expect(playable.commandProfile?.combos.filter((combo) => combo.action === 'special')).toHaveLength(4);
+      expect(playable.palette.hexPrimary).toBeGreaterThanOrEqual(0);
+    }
+    expect(AUTHORED_FIGHTERS).toHaveLength(44);
+    expect(new Set(AUTHORED_FIGHTERS.map((fighter) => fighter.id)).size).toBe(44);
   });
 
   it('infers weapon categories accurately across all weapon types', () => {

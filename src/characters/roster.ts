@@ -1,5 +1,7 @@
 import { CoreFighterId, FighterConfig, FighterId } from '../core/types';
 import { CharacterRegistry } from './registry';
+import { FIGHTERS as AUTHORED_FIGHTERS } from './fighter-roster';
+import { adaptFighterDefinition } from './fighter-adapter';
 import { DRAGON_BALL_FIGHTERS } from './sheets/dragonBall';
 import { MY_HERO_FIGHTERS } from './sheets/myHero';
 import { NARUTO_FIGHTERS } from './sheets/naruto';
@@ -28,7 +30,14 @@ characterRegistry.registerMany([
   ...OTHER_UNIVERSE_FIGHTERS,
 ]);
 
+const legacyTemplates = characterRegistry.getAll().slice();
+characterRegistry.registerMany(
+  AUTHORED_FIGHTERS.map((fighter) => adaptFighterDefinition(fighter, legacyTemplates))
+);
+
+/** Full playable registry: legacy compatibility roster plus the authored 44-fighter expansion. */
 export const FIGHTERS: FighterConfig[] = characterRegistry.getAll();
+export const AUTHORED_FIGHTER_COUNT = AUTHORED_FIGHTERS.length;
 
 export function getFighterById(id: FighterId): FighterConfig {
   return characterRegistry.getById(id);
