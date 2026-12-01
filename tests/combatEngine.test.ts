@@ -217,6 +217,24 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(damageEvents.some((d) => d.label === 'BRISE-GARDE !')).toBe(true);
   });
 
+  it('applies the authored guard-reduction profile to blocked damage', () => {
+    const { engine, damageEvents } = createHarness();
+    const attacker = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
+    const defender = getFighterById('akira');
+
+    engine.startMatch(attacker, defender, 'training', 128, 2, 99);
+    engine.actors![0].x = -0.6;
+    engine.actors![1].x = 0.65;
+    advanceFrames(engine, 12, emptyInput(), emptyInput({ guard: true }));
+    advanceFrames(engine, 1, emptyInput({ heavy: true, justHeavy: true }), emptyInput({ guard: true }));
+    advanceFrames(engine, 16, emptyInput(), emptyInput({ guard: true }));
+
+    const expectedChip = Math.round(
+      attacker.moves.heavy.damage * (1 - defender.defenseProfile!.guardReduction / 100)
+    );
+    expect(damageEvents.some((event) => event.label === 'GARDE' && event.amount === expectedChip)).toBe(true);
+  });
+
   it('allows Throws to bypass active Guard and deals Counter-Hit bonus on startup', () => {
     const { engine, damageEvents } = createHarness();
     const kaito = ORIGINAL_FIGHTERS.find((f) => f.id === 'kaito')!;
