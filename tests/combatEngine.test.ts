@@ -223,6 +223,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     const defender = getFighterById('akira');
 
     engine.startMatch(attacker, defender, 'training', 128, 2, 99);
+    engine.setTrainingDummyMode('ai');
     engine.actors![0].x = -0.6;
     engine.actors![1].x = 0.65;
     advanceFrames(engine, 12, emptyInput(), emptyInput({ guard: true }));
