@@ -22,8 +22,8 @@ The move slots are ordered: 3 grounded lights, 3 grounded heavies, 2 aerials, 2 
 - Guard and counter properties are explicit; the engine must implement actual hitbox, hurtbox, invulnerability and cancel-window behavior.
 
 ## Important integration notes
-1. This is a data-first roster addition. It intentionally does not replace the existing combat loop or sprite manifests.
-2. The README currently describes a legacy original roster (KAITO, RYUZEN, AKUMA, HIKARI, KAZE, YUKI, TEKKO, SHIORI). Do not silently map those identities onto the new requested originals. Add an explicit save migration / character-select migration after inspecting the current character registry.
+1. The 44 authored definitions are adapted into the live FighterConfig registry. The legacy 44-entry roster is retained for compatibility; overlapping IDs use authored combat data while preserving legacy transformations when no new form is specified.
+2. The eight legacy original IDs remain registered and are not arbitrarily reassigned to unrelated authored fighters. Save validation and character selection consume the expanded 67-ID registry; legacy save data remains valid.
 3. Existing README describes keyboard controls J/K/U/I/L in addition to the four-button PlayStation mapping. Preserve that adapter and map it to the same normalized actions; do not remove platform-specific convenience inputs.
 4. Sprite and VFX keys in the roster are naming contracts, not claims that corresponding assets already exist. Generate or map the referenced animations in the asset manifest before shipping.
 5. Licensed-character data is a fan-game prototype specification. Distribution requires review of relevant IP/licensing permissions.
@@ -40,11 +40,7 @@ single-move occupancy, per-move cooldowns, passive resource regeneration, hit/gu
 resource gains, and timed transformation expiry. It is covered by
 `RosterCombatRuntime.test.ts`.
 
-This is an integration seam, not yet a replacement for the legacy `CombatEngine`
-actor state. The existing engine still owns collision, hit resolution, animation,
-round flow and HUD. Wiring this runtime into actor creation and hit-confirm callbacks
-is a separate migration step; do not claim the 44 new move definitions are playable
-until that wiring and end-to-end match tests are complete.
+This runtime remains a standalone reference state layer and is not yet the source of truth for the legacy CombatEngine actor state. The engine's existing energy/ultimate gauges, attack state, collision and transformation code continue to run the match. The adapter below maps authored move frame data into those existing mechanics; per-fighter resource economics and the full defense schema still need deeper engine integration.
 
 
 ## Playable roster adapter and special variants
