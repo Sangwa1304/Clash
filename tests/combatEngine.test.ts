@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AudioEngine } from '../src/audio/AudioEngine';
 import { SpritesheetBank } from '../src/animations/spritesheetGenerator';
 import { ORIGINAL_FIGHTERS } from '../src/characters/sheets/originals';
+import { getFighterById } from '../src/characters/roster';
 import { CombatEngine, CombatEvents } from '../src/combat/CombatEngine';
 import { InputState } from '../src/core/types';
 import { VFXSystem } from '../src/effects/VFXSystem';
@@ -123,6 +124,44 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(engine.actors![1].hp).toBeLessThan(startHp);
     expect(damageEvents.length).toBeGreaterThanOrEqual(1);
     expect(engine.actors![0].comboHitsDealt).toBeGreaterThanOrEqual(1);
+  });
+
+
+  it('executes each authored special command with its matching frame-data variant', () => {
+    const { engine } = createHarness();
+    const fighter = getFighterById('akira');
+    const opponent = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
+    const specials = fighter.commandProfile!.combos.filter((combo) => combo.action === 'special');
+
+    engine.startMatch(fighter, opponent, 'training', 128, 2, 99);
+    engine.actors![0].x = -0.8;
+    engine.actors![1].x = 0.8;
+
+    specials.forEach((special, index) => {
+      for (const token of special.sequence) {
+        const parts = token.split('+');
+        const moveX = parts.includes('forward') ? 1 : parts.includes('back') ? -1 : 0;
+        advanceFrames(engine, 1, emptyInput({
+          moveX,
+          left: moveX < 0,
+          right: moveX > 0,
+          crouch: parts.includes('down'),
+          light: parts.includes('square'),
+          heavy: parts.includes('triangle'),
+          guard: parts.includes('circle'),
+          jump: parts.includes('cross'),
+          justLight: parts.includes('square'),
+          justHeavy: parts.includes('triangle'),
+          justGuard: parts.includes('circle'),
+          justJump: parts.includes('cross'),
+        }));
+      }
+
+      expect(engine.actors![0].activeMove).toBe('special');
+      expect(engine.actors![0].activeSpecialVariant).toBe(index);
+      const variant = fighter.specialVariants![index];
+      advanceFrames(engine, variant.startup + variant.active + variant.recovery + 3);
+    });
   });
 
   it('freezes sprite animation cleanly during hitstop and triggers multi-hit combos', () => {
