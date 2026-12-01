@@ -231,6 +231,7 @@ export interface FighterComboDefinition {
   windowFrames: number;
   energyCost?: number;
   ultCost?: number;
+  specialVariant?: number;
 }
 
 export interface FighterCommandProfile {
@@ -257,6 +258,8 @@ export interface FighterConfig {
   techniqueRating: number;
   specialName: string;
   specialDesc: string;
+  specialNames?: string[];
+  specialVariants?: MoveFrameData[];
   ultimateName: string;
   ultimateDesc: string;
   weaponType: WeaponType;
