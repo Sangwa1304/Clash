@@ -810,6 +810,8 @@ export class CombatEngine {
       if (a.transformFrames <= 0) {
         a.transformed = false;
         a.animator.setTransformTint(null);
+        this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.transformation?.auraColorHex ?? a.config.palette.hexAccent, 2.4);
+        this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexAccent, 8, 4.5);
       }
     }
 
