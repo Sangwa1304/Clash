@@ -64,6 +64,8 @@ export interface FighterActor {
   state: AnimationState;
   stateFrames: number;
   activeMove: MoveKey | null;
+  activeSpecialVariant: number;
+  pendingSpecialVariant: number | null;
   triggeredHitSlots: Set<number>;
   moveConnected: boolean;
   comboBuffer: boolean;
@@ -312,6 +314,8 @@ export class CombatEngine {
       state: 'idle',
       stateFrames: 0,
       activeMove: null,
+      activeSpecialVariant: 0,
+      pendingSpecialVariant: null,
       triggeredHitSlots: new Set(),
       moveConnected: false,
       comboBuffer: false,
@@ -349,6 +353,8 @@ export class CombatEngine {
     a.state = 'idle';
     a.stateFrames = 0;
     a.activeMove = null;
+    a.activeSpecialVariant = 0;
+    a.pendingSpecialVariant = null;
     a.triggeredHitSlots.clear();
     a.moveConnected = false;
     a.comboBuffer = false;
@@ -451,6 +457,9 @@ export class CombatEngine {
   }
 
   private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
+    if (key === 'special' && a.config.specialVariants?.length) {
+      return a.config.specialVariants[a.activeSpecialVariant] ?? a.config.specialVariants[0];
+    }
     return a.config.moves[key] ?? a.config.moves.light;
   }
 
@@ -609,6 +618,7 @@ export class CombatEngine {
       input.guard = false;
       input.jump = false;
       if (resolution.action === 'special') {
+        a.pendingSpecialVariant = resolution.combo?.specialVariant ?? 0;
         input.justSpecial = true;
         input.special = true;
         this.announce(resolution.combo?.name.toUpperCase() ?? a.config.specialName.toUpperCase(), a.config.name, 28);
@@ -960,6 +970,10 @@ export class CombatEngine {
   private startAttack(a: FighterActor, opp: FighterActor, moveKey: MoveKey): void {
     a.facing = opp.x >= a.x ? 1 : -1;
     a.activeMove = moveKey;
+    if (moveKey === 'special') {
+      a.activeSpecialVariant = a.pendingSpecialVariant ?? 0;
+      a.pendingSpecialVariant = null;
+    }
     a.triggeredHitSlots.clear();
     a.moveConnected = false;
     a.comboBuffer = false;
