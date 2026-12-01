@@ -238,6 +238,16 @@ export interface FighterCommandProfile {
   combos: FighterComboDefinition[];
 }
 
+export interface FighterResourceProfile {
+  name: string;
+  max: number;
+  initial: number;
+  regenPerSecond: number;
+  onHit: number;
+  onGuard: number;
+  mechanic: string;
+}
+
 export interface FighterConfig {
   id: FighterId;
   name: string;
@@ -260,6 +270,8 @@ export interface FighterConfig {
   specialDesc: string;
   specialNames?: string[];
   specialVariants?: MoveFrameData[];
+  specialCosts?: number[];
+  resourceProfile?: FighterResourceProfile;
   ultimateName: string;
   ultimateDesc: string;
   weaponType: WeaponType;
