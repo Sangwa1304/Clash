@@ -1362,7 +1362,7 @@ export class CombatEngine {
     const isGuarding = !isThrow && defender.state === 'guard' && defender.facing !== pushDir && !defender.guardBroken;
 
     if (isGuarding) {
-      const isParry = defender.parryFrames > 0;
+      const isParry = defender.parryFrames > 0 || defender.guardFrames <= 8;
       if (isParry) {
         defender.parryFrames = 0;
         defender.counterWindowFrames = 24;
