@@ -114,3 +114,31 @@ utiles en combat (compteurs de sceaux/charges/paliers, pourcentage, surchauffe e
 bonus solaire prêt). Les états de surchauffe et de bonus solaire sont explicitement
 signalés, avec prise en charge de la préférence de réduction des animations. Les
 libellés et états restent accessibles via les attributs ARIA et les infobulles.
+
+## Étape 4 — intégration visuelle réutilisant les ressources existantes
+
+Aucune nouvelle ressource graphique ou sonore n'est créée dans cette étape. Le rendu
+continue d'utiliser les spritesheets Chibi procédurales déjà générées par
+`SpritesheetBank`, les 19 états d'animation, les palettes et emblèmes des combattants,
+ainsi que les pools partagés de `VFXSystem` et les effets audio existants.
+
+Les attaques conservent leur synchronisation animation/frame-data à 60 Hz. Les effets
+existants sont déclenchés selon les propriétés de mouvement (slash, projectile, beam,
+zone, téléportation et ultime) et les couleurs de la palette du combattant. Les
+transformations utilisent leur teinte d'aura, avec particules périodiques. À expiration,
+la teinte du sprite est maintenant réinitialisée et un effet de sortie réutilise les
+pools de shockwaves et de particules, sans allouer de nouvel asset.
+
+### Vérification et limites
+
+- Un test de régression couvre le cycle visuel d'une transformation : activation,
+  expiration, remise à zéro de la teinte et effet de sortie.
+- Les suites existantes couvrent déjà frame data, attaques au sol/en course, variantes
+  spéciales, ultimes, projectiles, collisions, garde/parade, projections, ressources
+  et états de combat.
+- Les ressources propres à chaque personnage restent une amélioration ultérieure :
+  cette étape ne prétend pas fournir des animations dessinées individuellement.
+- L'équilibrage final des 44 combattants nécessite encore des sessions de jeu et des
+  mesures de matchup ; les tests automatisés vérifient la cohérence technique, pas
+  l'équilibre compétitif.
+
