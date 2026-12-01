@@ -376,6 +376,10 @@ export interface FighterRuntimeSnapshot {
   hp: number;
   maxHp: number;
   energy: number;
+  resourceMax: number;
+  resourceKind: FighterResourceKind;
+  resourceStacks: number;
+  resourceOverheated: boolean;
   ult: number;
   guardGauge: number;
   guardBroken: boolean;
