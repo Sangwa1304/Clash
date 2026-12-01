@@ -742,7 +742,17 @@ h3,
 .meter-energy {
   height: 100%;
   background: #38bdf8;
+  transition: width 90ms linear, filter 120ms ease;
 }
+.meter-energy.resource-heat { background: linear-gradient(90deg, #f97316, #ef4444); }
+.meter-energy.resource-marks { background: linear-gradient(90deg, #8b5cf6, #c4b5fd); }
+.meter-energy.resource-charges { background: linear-gradient(90deg, #0ea5e9, #67e8f9); }
+.meter-energy.resource-stamina { background: linear-gradient(90deg, #22c55e, #bef264); }
+.meter-energy.resource-rage { background: linear-gradient(90deg, #dc2626, #fb923c); }
+.meter-energy.resource-solar { background: linear-gradient(90deg, #f59e0b, #fef08a); }
+.meter-energy.resource-concentration { background: linear-gradient(90deg, #6366f1, #a5b4fc); }
+.meter-energy.resource-overheated { background: #ef4444; filter: saturate(1.5) brightness(1.2); animation: resource-overheat-pulse 650ms ease-in-out infinite alternate; }
+@keyframes resource-overheat-pulse { from { opacity: 0.72; } to { opacity: 1; } }
 
 .meter-ult {
   height: 100%;
