@@ -304,7 +304,7 @@ export class CombatEngine {
       grounded: true,
       jumpsLeft: config.doubleJump ? 2 : 1,
       hp: config.maxHp,
-      energy: this.mode === 'training' ? 100 : 25,
+      energy: this.mode === 'training' ? (config.resourceProfile?.max ?? 100) : (config.resourceProfile?.initial ?? 25),
       ult: this.mode === 'training' ? 100 : 0,
       guardGauge: 100,
       guardBroken: false,
@@ -456,6 +456,16 @@ export class CombatEngine {
     a.animator.setHitFlash(a.hitFlash);
   }
 
+  private gainEnergy(a: FighterActor, amount: number): void {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const max = a.config.resourceProfile?.max ?? 100;
+    a.energy = Math.min(max, a.energy + amount);
+  }
+
+  private getSpecialCost(a: FighterActor): number {
+    return a.config.specialCosts?.[a.pendingSpecialVariant ?? 0] ?? 25;
+  }
+
   private getMoveData(a: FighterActor, key: MoveKey): MoveFrameData {
     if (key === 'special' && a.config.specialVariants?.length) {
       return a.config.specialVariants[a.activeSpecialVariant] ?? a.config.specialVariants[0];
@@ -564,7 +574,7 @@ export class CombatEngine {
 
     // Passive energy, guard gauge recovery & training auto-regen
     for (const a of [a1, a2]) {
-      a.energy = Math.min(100, a.energy + 0.035);
+      this.gainEnergy(a, a.config.resourceProfile ? a.config.resourceProfile.regenPerSecond / 60 : 0.035);
       if (a.state !== 'guard' && !a.guardBroken) {
         a.guardGauge = Math.min(100, a.guardGauge + 0.22);
       }
@@ -844,7 +854,7 @@ export class CombatEngine {
       this.applyPhysics(a);
       return;
     }
-    if ((input.justSpecial || buffered === 'special') && a.energy >= 25) {
+    if ((input.justSpecial || buffered === 'special') && a.energy >= this.getSpecialCost(a)) {
       a.bufferedInput = null;
       this.startAttack(a, opp, 'special');
       this.applyPhysics(a);
@@ -997,7 +1007,7 @@ export class CombatEngine {
     const weaponCat = a.config.weaponCategory ?? inferWeaponCategory(a.config.weaponType);
 
     if (moveKey === 'special') {
-      a.energy = Math.max(0, a.energy - 25);
+      a.energy = Math.max(0, a.energy - (a.config.specialCosts?.[a.activeSpecialVariant] ?? 25));
       this.audio.playSfx('charge');
       this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.palette.hexPrimary, 1.8);
     } else if (moveKey === 'ultimate') {
@@ -1164,7 +1174,7 @@ export class CombatEngine {
       );
 
       if (hitSlot === 0) {
-        attacker.energy = Math.min(100, attacker.energy + move.energyGain);
+        this.gainEnergy(attacker, attacker.config.resourceProfile?.onHit ?? move.energyGain);
         attacker.ult = Math.min(100, attacker.ult + move.ultGain);
       }
     }
@@ -1268,7 +1278,7 @@ export class CombatEngine {
         defender.counterWindowFrames = 24;
         defender.vx = pushDir * kbX * 0.35;
         defender.stunFrames = 2;
-        defender.energy = Math.min(100, defender.energy + 18);
+        this.gainEnergy(defender, 18);
         this.hitstopFrames = 5;
         this.audio.playSfx('parry');
         this.vfx.spawnShockwave(defender.x + defender.facing * 0.4, defender.y + 1.0, 0xfacc15, 1.8);
@@ -1280,7 +1290,7 @@ export class CombatEngine {
       defender.hp = Math.max(1, defender.hp - chip);
       defender.guardGauge = Math.max(0, defender.guardGauge - guardDamage);
       defender.vx = pushDir * kbX * 0.7;
-      defender.energy = Math.min(100, defender.energy + 6);
+      this.gainEnergy(defender, defender.config.resourceProfile?.onGuard ?? 6);
 
       if (defender.guardGauge <= 0) {
         // Guard Break!
@@ -1322,7 +1332,7 @@ export class CombatEngine {
 
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.hitFlash = 1;
-    defender.energy = Math.min(100, defender.energy + 7);
+    this.gainEnergy(defender, 7);
     defender.ult = Math.min(100, defender.ult + 9);
     attacker.ult = Math.min(100, attacker.ult + 6);
 
