@@ -45,3 +45,20 @@ actor state. The existing engine still owns collision, hit resolution, animation
 round flow and HUD. Wiring this runtime into actor creation and hit-confirm callbacks
 is a separate migration step; do not claim the 44 new move definitions are playable
 until that wiring and end-to-end match tests are complete.
+
+
+## Playable roster adapter and special variants
+
+The authored 44 definitions are now registered through `fighter-adapter.ts` into the
+existing `FighterConfig` contract used by character select, sprite generation, AI,
+tournament, save validation and `CombatEngine.startMatch`. The legacy roster remains
+available for compatibility; IDs shared by both lists are updated from the authored
+definition while retaining a legacy transformation when the new definition has none.
+The registry currently contains 67 unique playable IDs.
+
+Each authored fighter's four special moves are mapped into four `specialVariants`.
+The command profile emits four distinct sequences and `CombatEngine` selects the
+matching frame-data variant when the sequence resolves. The standard Special button
+continues to use the default first variant. The renderer still uses the legacy
+procedural sprite pipeline: authored animation/VFX identifiers are metadata, not
+finished character-specific animation assets.
