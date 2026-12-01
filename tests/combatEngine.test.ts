@@ -147,6 +147,23 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     });
   });
 
+  it('uses each fighter resource profile for initial gauge, regeneration and special costs', () => {
+    const { engine } = createHarness();
+    const fighter = getFighterById('akira');
+    const opponent = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
+
+    engine.startMatch(fighter, opponent, 'quick', 128, 2, 99);
+    const actor = engine.actors![0];
+    expect(actor.energy).toBe(fighter.resourceProfile!.initial);
+    advanceFrames(engine, 95);
+    const before = actor.energy;
+    actor.pendingSpecialVariant = 0;
+    advanceFrames(engine, 1, emptyInput({ special: true, justSpecial: true }));
+    expect(actor.activeMove).toBe('special');
+    expect(actor.energy).toBeLessThan(before);
+    expect(before - actor.energy).toBeGreaterThanOrEqual(fighter.specialCosts![0] - 0.1);
+  });
+
   it('freezes sprite animation cleanly during hitstop and triggers multi-hit combos', () => {
     const { engine } = createHarness();
     const ryuzen = ORIGINAL_FIGHTERS.find((f) => f.id === 'ryuzen')!;
