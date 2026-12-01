@@ -362,10 +362,12 @@ export class UIManager {
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
           <div class="touch-actions-grid" aria-label="Commandes universelles de combat">
-            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Carré : attaque rapide" title="Carré — attaque rapide"><span aria-hidden="true">□</span></button>
-            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Triangle : attaque puissante" title="Triangle — attaque puissante"><span aria-hidden="true">△</span></button>
-            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Rond : garde et contre" title="Rond — garde et contre"><span aria-hidden="true">○</span></button>
-            <button class="touch-btn btn-jump" data-touch="jump" type="button" aria-label="Croix : saut" title="Croix — saut"><span aria-hidden="true">✕</span></button>
+            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Attaque légère" title="Attaque légère">${this.getCombatIconSvg('light')}</button>
+            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Attaque lourde" title="Attaque lourde">${this.getCombatIconSvg('heavy')}</button>
+            <button class="touch-btn btn-spec" data-touch="special" type="button" aria-label="Attaque spéciale" title="Attaque spéciale">${this.getCombatIconSvg('special')}</button>
+            <button class="touch-btn btn-ult" data-touch="ultimate" type="button" aria-label="Attaque ultime" title="Attaque ultime">${this.getCombatIconSvg('ultimate')}</button>
+            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Garde" title="Garde">${this.getCombatIconSvg('guard')}</button>
+            <button class="touch-btn btn-jump" data-touch="jump" type="button" aria-label="Saut" title="Saut">${this.getCombatIconSvg('jump')}</button>
           </div>
         </div>
       </div>

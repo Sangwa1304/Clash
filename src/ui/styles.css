@@ -987,9 +987,9 @@ h3,
 
 .touch-actions-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(54px, 62px));
-  grid-template-rows: repeat(2, 54px);
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(46px, 52px));
+  grid-template-rows: repeat(2, 48px);
+  gap: 5px;
   touch-action: none;
 }
 
