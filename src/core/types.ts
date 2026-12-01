@@ -123,7 +123,7 @@ export type AccessoryType =
 
 export type WeaponCategory = 'blade' | 'fist' | 'heavy' | 'wind';
 
-export type MoveKey = 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | 'throw' | 'airAttack';
+export type MoveKey = 'light' | 'heavy' | 'combo' | 'special' | 'ultimate' | 'throw' | 'airAttack' | 'runAttack' | 'groundAttack';
 
 export type InputAction =
   | 'left'
@@ -280,6 +280,9 @@ export interface FighterConfig {
   specialNames?: string[];
   specialVariants?: MoveFrameData[];
   specialCosts?: number[];
+  /** Authored run and get-up attacks, selected by light/heavy input respectively. */
+  runAttacks?: [MoveFrameData, MoveFrameData];
+  groundAttacks?: [MoveFrameData, MoveFrameData];
   resourceProfile?: FighterResourceProfile;
   defenseProfile?: FighterDefenseProfile;
   ultimateName: string;
