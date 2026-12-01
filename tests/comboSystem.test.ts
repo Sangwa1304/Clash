@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ComboSystem } from '../src/combat/ComboSystem';
 import { FighterComboDefinition, InputState } from '../src/core/types';
-import { FIGHTERS, getFighterCount } from '../src/characters/roster';
+import { FIGHTERS, getFighterById, getFighterCount } from '../src/characters/roster';
 
 function frame(overrides: Partial<InputState> = {}): InputState {
   return {
@@ -43,6 +43,31 @@ describe('ComboSystem — normalized character commands', () => {
     expect(result.matched).toBe(true);
     expect(result.blocked).toBe(true);
     expect(result.action).toBeNull();
+  });
+
+
+  it('resolves all four authored special routes to their own move variant', () => {
+    const fighter = getFighterById('akira');
+    const specials = fighter.commandProfile!.combos.filter((combo) => combo.action === 'special');
+    expect(specials).toHaveLength(4);
+
+    for (const special of specials) {
+      const system = new ComboSystem();
+      let resolution = system.update([special], frame(), 1, 100, 100);
+      for (const token of special.sequence) {
+        const parts = token.split('+');
+        resolution = system.update([special], frame({
+          moveX: parts.includes('forward') ? 1 : parts.includes('back') ? -1 : 0,
+          crouch: parts.includes('down'),
+          justLight: parts.includes('square'),
+          justHeavy: parts.includes('triangle'),
+          justGuard: parts.includes('circle'),
+          justJump: parts.includes('cross'),
+        }), 1, 100, 100);
+      }
+      expect(resolution.action).toBe('special');
+      expect(resolution.combo?.specialVariant).toBe(special.specialVariant);
+    }
   });
 
   it('uses distinct character command profiles across the registered roster', () => {
