@@ -651,6 +651,16 @@ export class CombatEngine {
         this.vfx.spawnHitSparks(a.x, a.y + 1, a.config.palette.hexAccent, 12, 6);
         this.announce(resolution.combo?.name.toUpperCase() ?? 'PERMUTATION', a.config.name, 24);
       }
+    } else if (resolution.pending) {
+      // Hold command prefixes in the combo buffer instead of firing their first normal attack.
+      input.justLight = false;
+      input.justHeavy = false;
+      input.justGuard = false;
+      input.justJump = false;
+      input.light = false;
+      input.heavy = false;
+      input.guard = false;
+      input.jump = false;
     }
     a.stateFrames++;
     if (a.invulnFrames > 0) a.invulnFrames--;
