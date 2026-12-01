@@ -511,7 +511,7 @@ export class CombatEngine {
   private canUseSpecial(a: FighterActor): boolean {
     if (this.getResourceKind(a) === 'heat') {
       const profile = a.config.resourceProfile;
-      return a.overheatFrames <= 0 && a.energy < (profile?.overheatRelease ?? 40);
+      return a.overheatFrames <= 0 && a.energy < (profile?.overheatAt ?? 90);
     }
     return a.energy >= this.getSpecialCost(a);
   }
@@ -532,10 +532,16 @@ export class CombatEngine {
       a.energy = Math.max(0, a.energy - regen);
       if (a.overheatFrames > 0) a.overheatFrames--;
       if (a.energy <= (profile?.overheatRelease ?? 40)) a.overheatFrames = 0;
+      else if (a.overheatFrames === 0 && a.energy >= (profile?.overheatAt ?? 90)) a.overheatFrames = 120;
       return;
     }
     if (kind === 'concentration' && a.activeMove) {
       a.energy = Math.max(0, a.energy - (profile?.onMove ?? 1) / 60);
+      return;
+    }
+    if (kind === 'stamina' && a.activeMove) return;
+    if (kind === 'charges' && a.dashTimer > 0) {
+      this.gainEnergy(a, (profile?.onMove ?? 1) / 60, 'passive');
       return;
     }
     this.gainEnergy(a, regen * (kind === 'solar' ? 1.25 : 1), 'passive');
@@ -1757,7 +1763,7 @@ export class CombatEngine {
         resourceMax: a.config.resourceProfile?.max ?? 100,
         resourceKind: this.getResourceKind(a) ?? 'resonance',
         resourceStacks: this.getResourceStacks(a),
-        resourceOverheated: this.getResourceKind(a) === 'heat' && (a.overheatFrames > 0 || a.energy > (a.config.resourceProfile?.overheatRelease ?? 40)),
+        resourceOverheated: this.getResourceKind(a) === 'heat' && (a.overheatFrames > 0 || a.energy >= (a.config.resourceProfile?.overheatAt ?? 90)),
         ult: a.ult,
         guardGauge: a.guardGauge,
         guardBroken: a.guardBroken,
