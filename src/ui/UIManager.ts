@@ -361,15 +361,11 @@ export class UIManager {
             </svg>
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
-          <div class="touch-actions-grid">
-            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Attaque légère" title="Attaque légère">${this.getCombatIconSvg('light')}</button>
-            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Attaque lourde" title="Attaque lourde">${this.getCombatIconSvg('heavy')}</button>
-            <button class="touch-btn btn-spec" data-touch="special" type="button" aria-label="Technique spéciale" title="Spéciale">${this.getCombatIconSvg('special')}</button>
-            <button class="touch-btn btn-ult" data-touch="ultimate" type="button" aria-label="Attaque ultime" title="Ultime">${this.getCombatIconSvg('ultimate')}</button>
-            <button class="touch-btn" data-touch="jump" type="button" aria-label="Saut" title="Saut">${this.getCombatIconSvg('jump')}</button>
-            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Garde et Parade" title="Garde">${this.getCombatIconSvg('guard')}</button>
-            <button class="touch-btn btn-throw" data-touch="throw" type="button" aria-label="Projection" title="Projection">${this.getCombatIconSvg('throw')}</button>
-            <button class="touch-btn btn-tf" data-touch="transform" type="button" aria-label="Transformation" title="Transformation">${this.getCombatIconSvg('transform')}</button>
+          <div class="touch-actions-grid" aria-label="Commandes universelles de combat">
+            <button class="touch-btn btn-light" data-touch="light" type="button" aria-label="Carré : attaque rapide" title="Carré — attaque rapide"><span aria-hidden="true">□</span></button>
+            <button class="touch-btn btn-heavy" data-touch="heavy" type="button" aria-label="Triangle : attaque puissante" title="Triangle — attaque puissante"><span aria-hidden="true">△</span></button>
+            <button class="touch-btn btn-guard" data-touch="guard" type="button" aria-label="Rond : garde et contre" title="Rond — garde et contre"><span aria-hidden="true">○</span></button>
+            <button class="touch-btn btn-jump" data-touch="jump" type="button" aria-label="Croix : saut" title="Croix — saut"><span aria-hidden="true">✕</span></button>
           </div>
         </div>
       </div>
@@ -412,7 +408,7 @@ export class UIManager {
       toast: this.root.querySelector('#controller-toast')!,
     };
 
-    // Bind virtual joystick & 8 multi-touch SVG arcade buttons
+    // Bind virtual joystick & four normalized PlayStation-style multi-touch buttons
     this.input.bindVirtualJoystick(this.root.querySelector('#virtual-joystick')!);
     this.root.querySelectorAll<HTMLElement>('[data-touch]').forEach((btn) => {
       const action = btn.dataset.touch as InputAction;

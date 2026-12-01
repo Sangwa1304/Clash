@@ -23,7 +23,7 @@ function installMemoryStorage(): void {
 }
 
 describe('InputManager — Keyboard, DualShock/DualSense & Touch Unification', () => {
-  it('supports keyboard double-tap dash and Throw/Transform chords', () => {
+  it('supports keyboard double-tap dash and keeps face-button chords for per-fighter combo resolution', () => {
     const input = new InputManager(DEFAULT_SETTINGS.keyBindings, DEFAULT_SETTINGS.gamepadBindings);
 
     // Double-tap right ('d')
@@ -36,13 +36,14 @@ describe('InputManager — Keyboard, DualShock/DualSense & Touch Unification', (
     expect(dashPoll.right).toBe(true);
     input.handleKeyUp('d');
 
-    // Guard + Light chord triggers Throw cleanly once
+    // Circle + Square is exposed as a normalized chord, not a global throw shortcut.
     input.handleKeyDown('i');
     input.handleKeyDown('j');
     const chord1 = input.poll();
-    expect(chord1.justThrow).toBe(true);
-    const chord2 = input.poll();
-    expect(chord2.justThrow).toBe(false);
+    expect(chord1.justGuard).toBe(true);
+    expect(chord1.justLight).toBe(true);
+    expect(chord1.justThrow).toBe(false);
+    input.poll();
     input.handleKeyUp('i');
     input.handleKeyUp('j');
 
@@ -277,7 +278,9 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     const modes1 = new GameModesManager(save1);
 
     const bracket = modes1.buildTournamentBracket('kaito');
-    expect(bracket.length).toBe(4);
+    expect(bracket.length).toBe(6);
+    expect(modes1.tournamentBracket?.rounds[0]).toHaveLength(32);
+    expect(modes1.tournamentBracket?.rounds[0].filter((slot) => slot.p1Id === slot.p2Id && slot.winnerId === slot.p1Id)).toHaveLength(20);
     expect(modes1.tournamentActiveFighter).toBe('kaito');
 
     // Win match 0
@@ -291,10 +294,12 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
 
     expect(modes2.tournamentActiveFighter).toBe('kaito');
     expect(modes2.tournamentIndex).toBe(1);
-    expect(modes2.tournamentRoster.length).toBe(4);
+    expect(modes2.tournamentRoster.length).toBe(6);
     expect(save2.isFighterUnlocked(res1.unlocked!)).toBe(true);
 
-    // Finish remaining 3 tournament matches
+    // Finish remaining 5 player matches through the 44-fighter bracket.
+    modes2.advanceTournamentWin();
+    modes2.advanceTournamentWin();
     modes2.advanceTournamentWin();
     modes2.advanceTournamentWin();
     const finalRes = modes2.advanceTournamentWin();
@@ -303,7 +308,7 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     expect(save2.getData().tournamentActiveFighter).toBeNull();
   });
 
-  it('tracks Survival best streak and unlocks all 8 roster fighters cleanly', () => {
+  it('tracks Survival best streak and unlocks all 44 roster fighters cleanly', () => {
     const save = new SaveSystem();
     const modes = new GameModesManager(save);
 
@@ -313,7 +318,7 @@ describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persiste
     expect(save.getData().survivalBestStreak).toBe(1);
 
     save.unlockAllFighters();
-    expect(save.getData().unlockedFighters.length).toBe(8);
+    expect(save.getData().unlockedFighters.length).toBe(44);
   });
 });
 

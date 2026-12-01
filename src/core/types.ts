@@ -219,6 +219,24 @@ export interface FighterStory {
   victoryQuote: string;
 }
 
+export type ComboButton = 'square' | 'triangle' | 'circle' | 'cross';
+export type ComboAction = 'special' | 'ultimate' | 'counter' | 'permutation' | 'throw' | 'transform';
+
+export interface FighterComboDefinition {
+  id: string;
+  name: string;
+  /** One normalized input token per step; chords use e.g. "back+circle+triangle". */
+  sequence: string[];
+  action: ComboAction;
+  windowFrames: number;
+  energyCost?: number;
+  ultCost?: number;
+}
+
+export interface FighterCommandProfile {
+  combos: FighterComboDefinition[];
+}
+
 export interface FighterConfig {
   id: FighterId;
   name: string;
@@ -248,6 +266,8 @@ export interface FighterConfig {
   palette: FighterPalette;
   spriteSource?: FighterSpriteSource;
   transformation?: TransformationConfig;
+  /** Per-fighter command language; generated defaults are normalized by CharacterRegistry. */
+  commandProfile?: FighterCommandProfile;
   moves: {
     light: MoveFrameData;
     heavy: MoveFrameData;
