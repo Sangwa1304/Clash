@@ -146,7 +146,7 @@ export function createFighterCommandProfile(raw: FighterConfig): FighterConfig['
         sequence: [...SPECIAL_SEQUENCES[(variant + index) % SPECIAL_SEQUENCES.length]],
         action: 'special' as const,
         windowFrames: 34,
-        energyCost: 25,
+        energyCost: raw.specialCosts?.[index] ?? 25,
         specialVariant: index,
       }))
     : [{
