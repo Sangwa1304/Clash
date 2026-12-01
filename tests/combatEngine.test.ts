@@ -71,6 +71,7 @@ function createHarness() {
   return {
     engine,
     vfx,
+    events,
     damageEvents,
     roundEnds,
     matchEnds,
@@ -559,7 +560,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     advanceFrames(engine, 60);
 
     expect(actor.energy).toBeGreaterThan(20);
-    const hudUpdate = (events.onHudUpdate as ReturnType<typeof vi.fn>).mock.calls.at(-1);
+    const hudUpdate = (events.onHudUpdate as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
     expect(hudUpdate?.[0].resourceKind).toBe('solar');
     expect(hudUpdate?.[0].resourceMax).toBe(100);
     expect(hudUpdate?.[0].resourceStacks).toBeGreaterThanOrEqual(0);
