@@ -76,7 +76,7 @@ back to the generic light/heavy attacks.
 - Four authored special command sequences are tested at the command resolver level;
   the engine's special-variant selector and resource deduction are covered by match
   tests. Authored ultimate damage/frame data is also validated.
-- The HUD now labels the shared energy gauge with each fighter's custom resource name and exposes its mechanic as a tooltip. Distinct gauge behaviors/visualizations (e.g. charge stacks, marks, heat thresholds) are still future work.
+- The HUD displays each fighter's resource name, normalized value, mechanic tooltip, charge/mark stack count and an explicit overheat state. Resource bars use distinct visual treatments for each mechanic family.
 
 
 ## Executable defensive mechanics
@@ -87,3 +87,19 @@ back to the generic light/heavy attacks.
 - **Throw escape:** tap Throw during an incoming throw's startup/active window at close range to tech it, cancel the throw and create a brief reset for both fighters.
 
 The new defensive interactions are covered by combat-engine tests. Per-fighter defense-profile values are still descriptive tuning inputs; character-specific frame windows, bespoke defensive animations and matchup balancing remain future work.
+
+
+## Fighter-specific resource mechanics
+
+The resource profile now selects one of eight executable mechanic families, assigned across all 44 authored fighters:
+
+- **Resonance:** standard meter accumulation and spending.
+- **Heat / reactor:** attacks and special moves add heat; the gauge cools passively, and reaching the authored threshold locks special actions until the release threshold is reached.
+- **Marks / seals:** confirmed hits, blocks and damage interactions build stacks; special actions consume a stack and receive a reduced resource cost.
+- **Charges:** the meter exposes discrete charge thresholds in the HUD for charge-based move planning.
+- **Stamina:** normal attacks spend stamina; neutral time restores it.
+- **Rage:** taking damage and landing attacks build latent power and visible stacks.
+- **Concentration:** attacks spend focus while passive recovery is applied outside active move states.
+- **Solar:** the meter rises faster over time and grants a reduced special cost near its peak.
+
+Training no longer pins every fighter's resource at 100; the unlimited meter behavior remains for the standard resonance profile so custom mechanics can be tested. Combat-engine tests cover heat lockout/cooling, mark consumption/cost reduction, stamina spend/recovery, rage gains and solar progression/HUD state. These values are baseline tuning and still require playtesting.
