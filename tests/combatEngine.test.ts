@@ -134,6 +134,8 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     engine.startMatch(fighter, opponent, 'training', 128, 2, 99);
     advanceFrames(engine, 95); // let the intro finish before asserting combat input routes
     const actor = engine.actors![0];
+    // This test targets the face-button run route, not authored command-prefix parsing.
+    actor.config.commandProfile = undefined;
     actor.x = -1;
     engine.actors![1].x = 1;
 
