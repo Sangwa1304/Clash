@@ -963,7 +963,7 @@ export class UIManager {
         const current = idx === this.modes.tournamentIndex;
         return `
         <div class="bracket-node ${cleared ? 'cleared' : current ? 'current' : ''}">
-          <div style="font-size:11px;color:var(--text-muted)">ÉTAPE ${idx + 1}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${m.roundName ?? `ÉTAPE ${idx + 1}`}</div>
           <img src="${this.bank.getPortraitUrl(opp)}" alt="${opp.name}" />
           <strong class="display-font" style="font-size:20px">${opp.name}</strong>
           <small style="color:var(--text-muted)">${stage.name}</small>
@@ -983,7 +983,7 @@ export class UIManager {
             <div>
               <h2 style="font-size:30px">ARBRE DU TOURNOI</h2>
               <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted)">
-                Remportez 4 duels consécutifs pour devenir champion et débloquer de nouveaux combattants.
+                Remportez ${this.modes.tournamentRoster.length} combats pour devenir champion et débloquer de nouveaux combattants.
               </p>
             </div>
             <select id="tourn-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">

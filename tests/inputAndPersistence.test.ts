@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as THREE from 'three';
 import { AudioEngine } from '../src/audio/AudioEngine';
 import { InputManager } from '../src/controls/InputManager';
-import { DEFAULT_SETTINGS, SaveSystem } from '../src/core/SaveSystem';
+import { DEFAULT_SETTINGS, SAVE_STORAGE_KEY, SaveSystem } from '../src/core/SaveSystem';
 import { VFXSystem } from '../src/effects/VFXSystem';
 import { GameModesManager } from '../src/tournament/GameModes';
 
@@ -271,6 +271,25 @@ describe('InputManager — Keyboard, DualShock/DualSense & Touch Unification', (
 describe('SaveSystem & GameModesManager — Tournament, Story, Survival Persistence', () => {
   beforeEach(() => {
     installMemoryStorage();
+  });
+
+  it('migrates v3 PlayStation defaults and rejects malformed saved bindings', () => {
+    localStorage.setItem('anime_clash_save_v3', JSON.stringify({
+      schemaVersion: 3,
+      unlockedFighters: ['kaito', 'unknown_fighter'],
+      settings: {
+        keyBindings: { left: '', right: 'd' },
+        gamepadBindings: { guard: 4, special: 1, jump: 99 },
+      },
+    }));
+    const save = new SaveSystem();
+    expect(save.getData().schemaVersion).toBe(4);
+    expect(save.getData().unlockedFighters).not.toContain('unknown_fighter');
+    expect(save.getData().settings.keyBindings.left).toBe('a');
+    expect(save.getData().settings.gamepadBindings.guard).toBe(1);
+    expect(save.getData().settings.gamepadBindings.special).toBe(4);
+    expect(save.getData().settings.gamepadBindings.jump).toBe(0);
+    expect(localStorage.getItem(SAVE_STORAGE_KEY)).not.toBeNull();
   });
 
   it('persists active tournament bracket & stage across reloads and unlocks rewards', () => {
