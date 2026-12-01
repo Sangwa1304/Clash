@@ -259,7 +259,9 @@ async function startMatch(opts: { p1: FighterId; p2: FighterId; stage: StageId; 
 
   lastViewportW = 0;
   lastViewportH = 0;
-  resizeViewport();
+  requestAnimationFrame(() => {
+    resizeViewport();
+  });
 }
 
 uiManager = new UIManager(
@@ -311,8 +313,9 @@ let resizeRafId = 0;
 const CAMERA_BASE_Y = -0.35;
 
 function resizeViewport(): void {
-  const w = Math.max(1, uiManager.viewportMount.clientWidth);
-  const h = Math.max(1, uiManager.viewportMount.clientHeight);
+  const w = uiManager.viewportMount.clientWidth;
+  const h = uiManager.viewportMount.clientHeight;
+  if (w < 10 || h < 10) return;
   if (w === lastViewportW && h === lastViewportH) return;
   lastViewportW = w;
   lastViewportH = h;
