@@ -32,9 +32,7 @@ characterRegistry.registerMany([
 
 const legacyTemplates = characterRegistry.getAll().slice();
 characterRegistry.registerMany(
-  AUTHORED_FIGHTERS
-    .filter((fighter) => !characterRegistry.has(fighter.id))
-    .map((fighter) => adaptFighterDefinition(fighter, legacyTemplates))
+  AUTHORED_FIGHTERS.map((fighter) => adaptFighterDefinition(fighter, legacyTemplates))
 );
 
 /** Full playable registry: legacy compatibility roster plus the authored 44-fighter expansion. */
