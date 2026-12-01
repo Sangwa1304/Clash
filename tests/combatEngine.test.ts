@@ -566,4 +566,26 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(hudUpdate?.[0].resourceMax).toBe(100);
     expect(hudUpdate?.[0].resourceStacks).toBeGreaterThanOrEqual(2);
   });
+
+ 
+  it('clears transformation tint and plays a pooled expiry cue when the form ends', () => {
+    const { engine, vfx } = createHarness();
+    const fighter = { ...getFighterById('akira'), commandProfile: undefined,
+      transformation: { name: 'Test Form', durationFrames: 3, energyCost: 0,
+        damageMult: 1.2, speedMult: 1.1, defenseMult: 0.9,
+        auraColorHex: 0x22ccff, accentColor: '#22ccff' } };
+    const opponent = ORIGINAL_FIGHTERS.find((entry) => entry.id === 'kaito')!;
+    engine.startMatch(fighter, opponent, 'training', 128, 2, 99);
+    const actor = engine.actors![0];
+
+    advanceFrames(engine, 1, emptyInput({ justTransform: true, transformBtn: true }));
+    expect(actor.transformed).toBe(true);
+    expect(actor.animator.getMaterial().color.r).not.toBe(1);
+
+    advanceFrames(engine, 4);
+    expect(actor.transformed).toBe(false);
+    expect(actor.animator.getMaterial().color.r).toBeCloseTo(1);
+    expect(actor.animator.getMaterial().color.g).toBeCloseTo(1);
+    expect(vfx.getPoolStats().shockwavesTotal).toBeGreaterThan(8);
+  });
 });
