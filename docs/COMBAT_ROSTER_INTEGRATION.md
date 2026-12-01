@@ -103,3 +103,14 @@ The resource profile now selects one of eight executable mechanic families, assi
 - **Solar:** the meter rises faster over time and grants a reduced special cost near its peak.
 
 Training no longer pins every fighter's resource at 100; the unlimited meter behavior remains for the standard resonance profile so custom mechanics can be tested. Combat-engine tests cover heat lockout/cooling, mark consumption/cost reduction, stamina spend/recovery, rage gains and solar progression/HUD state. These values are baseline tuning and still require playtesting.
+
+
+## HUD de ressource personnalisé (étape 3)
+
+Le HUD de combat adapte maintenant le libellé, le sous-état et le traitement visuel à
+la famille de ressource du combattant : résonance, chaleur, marques, charges,
+endurance, rage, solaire ou concentration. La ligne secondaire expose les informations
+utiles en combat (compteurs de sceaux/charges/paliers, pourcentage, surchauffe et
+bonus solaire prêt). Les états de surchauffe et de bonus solaire sont explicitement
+signalés, avec prise en charge de la préférence de réduction des animations. Les
+libellés et états restent accessibles via les attributs ARIA et les infobulles.
