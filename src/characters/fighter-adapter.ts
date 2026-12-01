@@ -67,7 +67,7 @@ const RESOURCE_TUNING: Record<string, Partial<NonNullable<FighterConfig['resourc
   sanji: { kind: 'heat', onMove: 2, overheatAt: 90, overheatRelease: 38 },
   genos: { kind: 'heat', onMove: 3, overheatAt: 82, overheatRelease: 35 },
   natsu: { kind: 'heat', onMove: 2.5, overheatAt: 90, overheatRelease: 40 },
-  broly: { kind: 'heat', onMove: 1.5, overheatAt: 96, overheatRelease: 48 },
+  broly: { kind: 'heat', onMove: 1.5, onDamageTaken: 14, overheatAt: 96, overheatRelease: 48 },
   // Marks / seals earned by confirmed interactions
   kuro: { kind: 'marks', maxStacks: 5 },
   yuna: { kind: 'marks', maxStacks: 5 },
@@ -93,7 +93,6 @@ const RESOURCE_TUNING: Record<string, Partial<NonNullable<FighterConfig['resourc
   eren: { kind: 'stamina', onMove: 2, regenPerSecond: 5 },
   // Rage / latent power from pressure and damage
   gohan: { kind: 'rage', onDamageTaken: 12, maxStacks: 3 },
-  broly: { kind: 'heat', onDamageTaken: 14, onMove: 1.5, overheatAt: 96, overheatRelease: 48 },
   kenpachi: { kind: 'rage', onDamageTaken: 14, onHit: 7, maxStacks: 4 },
   saitama: { kind: 'rage', onDamageTaken: 8, onHit: 4, maxStacks: 3 },
   vegeta: { kind: 'rage', onDamageTaken: 9, onHit: 6, maxStacks: 4 },
