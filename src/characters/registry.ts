@@ -139,9 +139,27 @@ export function createFighterCommandProfile(raw: FighterConfig): FighterConfig['
   const permutationVariant = (variant + Math.floor(seed / 13) + 2) % PERMUTATION_SEQUENCES.length;
   const throwVariant = (variant + Math.floor(seed / 17) + 1) % THROW_SEQUENCES.length;
   const transformVariant = (variant + Math.floor(seed / 19) + 3) % TRANSFORM_SEQUENCES.length;
+  const specialCombos = raw.specialVariants?.length
+    ? raw.specialVariants.map((_move, index) => ({
+        id: `signature-special-${index + 1}`,
+        name: raw.specialNames?.[index] ?? raw.specialName,
+        sequence: [...SPECIAL_SEQUENCES[(variant + index) % SPECIAL_SEQUENCES.length]],
+        action: 'special' as const,
+        windowFrames: 34,
+        energyCost: 25,
+        specialVariant: index,
+      }))
+    : [{
+        id: 'signature-special',
+        name: raw.specialName,
+        sequence: [...SPECIAL_SEQUENCES[variant]],
+        action: 'special' as const,
+        windowFrames: 34,
+        energyCost: 25,
+      }];
   return {
     combos: [
-      { id: 'signature-special', name: raw.specialName, sequence: [...SPECIAL_SEQUENCES[variant]], action: 'special', windowFrames: 34, energyCost: 25 },
+      ...specialCombos,
       { id: 'signature-ultimate', name: raw.ultimateName, sequence: [...ULTIMATE_SEQUENCES[ultimateVariant]], action: 'ultimate', windowFrames: 42, ultCost: 100 },
       { id: 'signature-counter', name: 'Contre ' + raw.name, sequence: [COUNTER_SEQUENCES[counterVariant]], action: 'counter', windowFrames: 18, energyCost: 12 },
       { id: 'signature-permutation', name: 'Permutation ' + raw.name, sequence: [PERMUTATION_SEQUENCES[permutationVariant]], action: 'permutation', windowFrames: 18, energyCost: 18 },
