@@ -40,7 +40,7 @@ single-move occupancy, per-move cooldowns, passive resource regeneration, hit/gu
 resource gains, and timed transformation expiry. It is covered by
 `RosterCombatRuntime.test.ts`.
 
-This runtime remains a standalone reference state layer and is not the source of truth for the legacy CombatEngine actor state. The engine's existing energy/ultimate gauges, attack state, collision and transformation code continue to run the match. The adapter maps the authored resource profile (initial value, passive regeneration, confirmed-hit gain, guarded-hit gain) onto the live energy gauge. The full dodge, parry, anti-air and throw-escape profiles remain descriptive; they are not yet independent defensive subsystems.
+This runtime remains a standalone reference state layer and is not the source of truth for the legacy CombatEngine actor state. The engine's existing energy/ultimate gauges, attack state, collision and transformation code continue to run the match. The adapter maps the authored resource profile (initial value, passive regeneration, confirmed-hit gain, guarded-hit gain) onto the live energy gauge. The combat engine now executes four defensive interactions: backward dash invulnerability, a tap-parry window (and the existing early-guard parry), anti-air bonus damage on grounded heavy/launcher interceptions, and timed throw-tech input during an incoming throw. Fighter defense text remains authored metadata; bespoke per-character defensive timings and animations are still a balancing/visual pass.
 
 
 ## Playable roster adapter and special variants
@@ -77,3 +77,13 @@ back to the generic light/heavy attacks.
   the engine's special-variant selector and resource deduction are covered by match
   tests. Authored ultimate damage/frame data is also validated.
 - The HUD now labels the shared energy gauge with each fighter's custom resource name and exposes its mechanic as a tooltip. Distinct gauge behaviors/visualizations (e.g. charge stacks, marks, heat thresholds) are still future work.
+
+
+## Executable defensive mechanics
+
+- **Dodge:** double-tap a direction to dash; a dash away from the opponent grants a short invulnerability window and stronger backward displacement.
+- **Parry:** tap Guard just before contact to open an eight-frame parry window. Holding Guard still supports the existing early-guard parry and normal block behavior.
+- **Anti-air:** grounded heavy attacks, running heavy attacks and launcher moves deal a 20% damage bonus when they intercept an airborne opponent and show an anti-air confirmation.
+- **Throw escape:** tap Throw during an incoming throw's startup/active window at close range to tech it, cancel the throw and create a brief reset for both fighters.
+
+The new defensive interactions are covered by combat-engine tests. Per-fighter defense-profile values are still descriptive tuning inputs; character-specific frame windows, bespoke defensive animations and matchup balancing remain future work.
