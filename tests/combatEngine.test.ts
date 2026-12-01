@@ -570,6 +570,8 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
  
   it('clears transformation tint and plays a pooled expiry cue when the form ends', () => {
     const { engine, vfx } = createHarness();
+    const shockwaveSpy = vi.spyOn(vfx, 'spawnShockwave');
+    const sparksSpy = vi.spyOn(vfx, 'spawnHitSparks');
     const fighter = { ...getFighterById('akira'), commandProfile: undefined,
       transformation: { name: 'Test Form', durationFrames: 3, energyCost: 0,
         damageMult: 1.2, speedMult: 1.1, defenseMult: 0.9,
@@ -586,6 +588,7 @@ describe('CombatEngine — Hitboxes, Frame Data, Combos, Guard, Throw, Transform
     expect(actor.transformed).toBe(false);
     expect(actor.animator.getMaterial().color.r).toBeCloseTo(1);
     expect(actor.animator.getMaterial().color.g).toBeCloseTo(1);
-    expect(vfx.getPoolStats().shockwavesTotal).toBeGreaterThan(10);
+    expect(shockwaveSpy).toHaveBeenCalledWith(actor.x, actor.y + 1.0, fighter.transformation.auraColorHex, 2.4);
+    expect(sparksSpy).toHaveBeenCalledWith(actor.x, actor.y + 1.0, fighter.palette.hexAccent, 8, 4.5);
   });
 });
