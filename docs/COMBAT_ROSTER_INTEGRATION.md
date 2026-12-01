@@ -1,0 +1,32 @@
+# Anime Clash — combat data integration
+
+## Branch
+`feat/complete-44-fighters` (base: `main`). All changes in this feature are isolated from the default branch.
+
+## Files
+- `src/characters/combat-schema.ts`: engine-agnostic TypeScript contracts.
+- `src/characters/fighter-roster.ts`: 44 stable fighter IDs, 17 move slots per fighter, resources, stats, defense profile, combo routes, ultimates, transformation metadata and visual naming conventions.
+- `src/characters/fighter-roster.test.ts`: roster integrity tests.
+
+## Runtime contract
+The data module has no Three.js imports and no gameplay side effects. The 60 Hz combat loop should consume `FIGHTERS` and interpret frames as startup / active / recovery. Input adapters should normalize keyboard, Android touch and PlayStation controls into square / triangle / circle / cross before move lookup.
+
+The move slots are ordered: 3 grounded lights, 3 grounded heavies, 2 aerials, 2 running attacks, 2 get-up/ground actions, 4 specials. Ultimate cinematic metadata is held separately. Every move ID is stable and namespaced by fighter ID.
+
+## Balance conventions
+- Stats except HP are 1–10.
+- HP is a direct match health pool.
+- Resource gauges are normalized to 0–100; each fighter defines its own resource name and gain mechanic.
+- Frame data uses 60 FPS.
+- Ultimate damage is stored separately and must be scaled by the engine's combo-scaling rules.
+- Guard and counter properties are explicit; the engine must implement actual hitbox, hurtbox, invulnerability and cancel-window behavior.
+
+## Important integration notes
+1. This is a data-first roster addition. It intentionally does not replace the existing combat loop or sprite manifests.
+2. The README currently describes a legacy original roster (KAITO, RYUZEN, AKUMA, HIKARI, KAZE, YUKI, TEKKO, SHIORI). Do not silently map those identities onto the new requested originals. Add an explicit save migration / character-select migration after inspecting the current character registry.
+3. Existing README describes keyboard controls J/K/U/I/L in addition to the four-button PlayStation mapping. Preserve that adapter and map it to the same normalized actions; do not remove platform-specific convenience inputs.
+4. Sprite and VFX keys in the roster are naming contracts, not claims that corresponding assets already exist. Generate or map the referenced animations in the asset manifest before shipping.
+5. Licensed-character data is a fan-game prototype specification. Distribution requires review of relevant IP/licensing permissions.
+
+## Validation
+Run `npm ci`, `npm run lint`, `npm test`, and `npm run build` in CI. A GitHub connector commit does not execute the repository's local toolchain, so CI must be checked before treating this branch as production-ready.
