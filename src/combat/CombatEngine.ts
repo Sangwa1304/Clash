@@ -485,9 +485,7 @@ export class CombatEngine {
     const profile = a.config.resourceProfile;
     const max = profile?.max ?? 100;
     const kind = this.getResourceKind(a);
-    const adjusted = source === 'damage' && kind === 'rage'
-      ? (profile?.onDamageTaken ?? amount)
-      : amount;
+    const adjusted = source === 'damage' ? (profile?.onDamageTaken ?? amount) : amount;
     a.energy = Math.min(max, a.energy + adjusted);
 
     if ((kind === 'marks' || kind === 'rage') && (source === 'hit' || source === 'guard' || source === 'damage')) {
