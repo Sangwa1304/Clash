@@ -27,7 +27,7 @@ function makeMockFighter(id: string, universe: string, index: number): FighterCo
 describe('CharacterRegistry & Universal Fighter Data Sheets', () => {
   it('registers the full roster and validates the original fighter sheets', () => {
     expect(AUTHORED_FIGHTER_COUNT).toBe(44);
-    expect(getFighterCount()).toBe(86);
+    expect(getFighterCount()).toBe(67);
     expect(characterRegistry.getUniverses()).toContain('original');
 
     for (const fighter of ORIGINAL_FIGHTERS) {
