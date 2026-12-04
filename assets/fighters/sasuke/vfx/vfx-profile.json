@@ -1,0 +1,22 @@
+{
+  "id": "sasuke",
+  "vfx": {
+    "theme": "lightning",
+    "projectileStyle": "fireball",
+    "slashStyle": "lightning",
+    "primaryHex": 6834104,
+    "accentHex": 4573160,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Rinnegan / Susanoo",
+    "auraColorHex": 8266446,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "lightning",
+    "projectileStyle": "fireball",
+    "theme": "lightning"
+  }
+}

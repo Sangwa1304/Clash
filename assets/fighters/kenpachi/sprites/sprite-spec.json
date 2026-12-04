@@ -1,0 +1,57 @@
+{
+  "id": "kenpachi",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#9a2732",
+    "secondary": "#f8fafc",
+    "accent": "#facc15",
+    "hair": "#09090b",
+    "hairTip": "#facc15",
+    "skin": "#eec0a2",
+    "skinShadow": "#c49272",
+    "eye": "#475569",
+    "outfitDark": "#18181b",
+    "weaponGlow": "#facc15",
+    "hexPrimary": 10102578,
+    "hexAccent": 16317180
+  },
+  "visualProfile": {
+    "bodyBuild": "hulking",
+    "outfitStyle": "captain_haori",
+    "hairVariant": "kenpachi_bells",
+    "faceMark": "eyepatch",
+    "weaponVariant": "nozarashi_jagged",
+    "stanceStyle": "heavy_colossus",
+    "figurineFinish": "metallic_armor",
+    "chestPattern": "x_scar",
+    "headgear": "none",
+    "vfx": {
+      "theme": "earth_impact",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "impact",
+      "primaryHex": 10102578,
+      "accentHex": 15783333,
+      "trailHex": 16436245
+    },
+    "transformed": {
+      "auraColorHex": 16436245,
+      "hairColor": "#111827",
+      "eyeColor": "#ef4444",
+      "weaponGlow": "#f97316"
+    }
+  }
+}

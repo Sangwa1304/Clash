@@ -1,0 +1,57 @@
+{
+  "id": "escanor",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#b45309",
+    "secondary": "#facc15",
+    "accent": "#991b1b",
+    "hair": "#f97316",
+    "hairTip": "#ea580c",
+    "skin": "#fbd2b8",
+    "skinShadow": "#d49f80",
+    "eye": "#0284c7",
+    "outfitDark": "#451a03",
+    "weaponGlow": "#fde047",
+    "hexPrimary": 11817737,
+    "hexAccent": 16436245
+  },
+  "visualProfile": {
+    "bodyBuild": "hulking",
+    "outfitStyle": "solar_plate",
+    "hairVariant": "escanor_noble",
+    "faceMark": "mustache",
+    "weaponVariant": "rhitta_axe",
+    "stanceStyle": "heavy_colossus",
+    "figurineFinish": "metallic_armor",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "solar_gold",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "flame",
+      "primaryHex": 15312189,
+      "accentHex": 16245921,
+      "trailHex": 16436245
+    },
+    "transformed": {
+      "auraColorHex": 16436245,
+      "auraRing": true,
+      "weaponGlow": "#ffffff",
+      "eyeColor": "#fef08a"
+    }
+  }
+}

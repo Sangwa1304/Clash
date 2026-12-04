@@ -1,0 +1,61 @@
+{
+  "id": "naruto",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f97316",
+    "secondary": "#18181b",
+    "accent": "#facc15",
+    "hair": "#fde047",
+    "hairTip": "#f59e0b",
+    "skin": "#ffd7be",
+    "skinShadow": "#dfaf90",
+    "eye": "#2563eb",
+    "outfitDark": "#18181b",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 16347926,
+    "hexAccent": 1579035
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "shinobi_jacket",
+    "hairVariant": "naruto_spiky",
+    "faceMark": "whiskers",
+    "weaponVariant": "default",
+    "stanceStyle": "martial",
+    "figurineFinish": "vinyl_matte",
+    "eyeStyle": "normal",
+    "chestPattern": "uzumaki_swirl",
+    "headgear": "leaf_headband",
+    "vfx": {
+      "theme": "solar_gold",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "arc",
+      "primaryHex": 15895090,
+      "accentHex": 16044620,
+      "trailHex": 3718648
+    },
+    "transformed": {
+      "hairColor": "#fef08a",
+      "eyeColor": "#f59e0b",
+      "outfitPrimary": "#fbbf24",
+      "outfitSecondary": "#fef08a",
+      "chakraCloak": true,
+      "auraColorHex": 16436245,
+      "auraRing": true
+    }
+  }
+}

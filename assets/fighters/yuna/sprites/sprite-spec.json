@@ -1,0 +1,51 @@
+{
+  "id": "yuna",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#a855f7",
+    "secondary": "#f5d0fe",
+    "accent": "#f4e8ff",
+    "hair": "#1e1b4b",
+    "hairTip": "#c084fc",
+    "skin": "#fce7df",
+    "skinShadow": "#dfbfb3",
+    "eye": "#9333ea",
+    "outfitDark": "#3b0764",
+    "weaponGlow": "#e879f9",
+    "hexPrimary": 11032055,
+    "hexAccent": 16109822
+  },
+  "visualProfile": {
+    "bodyBuild": "petite",
+    "outfitStyle": "mystic_hakama",
+    "hairVariant": "ribbons",
+    "faceMark": "crown_symbol",
+    "weaponVariant": "talisman_fan",
+    "stanceStyle": "mystic_seal",
+    "figurineFinish": "porcelain_gloss",
+    "chestPattern": "none",
+    "headgear": "hairpins",
+    "vfx": {
+      "theme": "petal_sakura",
+      "projectileStyle": "petal_storm",
+      "slashStyle": "petals",
+      "primaryHex": 12946431,
+      "accentHex": 16050431,
+      "trailHex": 15235577
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "kuro",
+  "vfx": {
+    "theme": "shadow_void",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "cross",
+    "primaryHex": 2169657,
+    "accentHex": 10185215,
+    "trailHex": 8266446
+  },
+  "transformation": {
+    "name": "Forme du Néant",
+    "auraColorHex": 9647082,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "kunai_shard",
+    "theme": "shadow_void"
+  }
+}

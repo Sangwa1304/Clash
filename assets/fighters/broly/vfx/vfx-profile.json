@@ -1,0 +1,22 @@
+{
+  "id": "broly",
+  "vfx": {
+    "theme": "earth_impact",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 3721083,
+    "accentHex": 15851349,
+    "trailHex": 4906624
+  },
+  "transformation": {
+    "name": "Super Saiyan Légendaire",
+    "auraColorHex": 8702998,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "earth_impact"
+  }
+}

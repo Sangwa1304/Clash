@@ -1,0 +1,22 @@
+{
+  "id": "sanji",
+  "vfx": {
+    "theme": "crimson_fire",
+    "projectileStyle": "fireball",
+    "slashStyle": "flame",
+    "primaryHex": 2505313,
+    "accentHex": 15972428,
+    "trailHex": 16347926
+  },
+  "transformation": {
+    "name": "Ifrit Jambe",
+    "auraColorHex": 3718648,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "fireball",
+    "theme": "crimson_fire"
+  }
+}

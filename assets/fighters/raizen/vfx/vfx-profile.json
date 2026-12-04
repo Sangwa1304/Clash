@@ -1,0 +1,22 @@
+{
+  "id": "raizen",
+  "vfx": {
+    "theme": "lightning",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "lightning",
+    "primaryHex": 3586815,
+    "accentHex": 16436245,
+    "trailHex": 10849023
+  },
+  "transformation": {
+    "name": "Surcharge Raijin",
+    "auraColorHex": 3718648,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "lightning",
+    "projectileStyle": "kunai_shard",
+    "theme": "lightning"
+  }
+}

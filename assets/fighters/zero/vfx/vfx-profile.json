@@ -1,0 +1,17 @@
+{
+  "id": "zero",
+  "vfx": {
+    "theme": "shadow_void",
+    "projectileStyle": "spatial_cube",
+    "slashStyle": "cross",
+    "primaryHex": 1513511,
+    "accentHex": 9338111,
+    "trailHex": 6514417
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "spatial_cube",
+    "theme": "shadow_void"
+  }
+}

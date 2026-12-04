@@ -1,0 +1,58 @@
+{
+  "id": "madara",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#991b1b",
+    "secondary": "#3b82f6",
+    "accent": "#c084fc",
+    "hair": "#09090b",
+    "hairTip": "#1c1917",
+    "skin": "#f1cfba",
+    "skinShadow": "#c8a38d",
+    "eye": "#dc2626",
+    "outfitDark": "#1c1917",
+    "weaponGlow": "#6366f1",
+    "hexPrimary": 10033947,
+    "hexAccent": 3900150
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "uchiha_robe",
+    "hairVariant": "madara_mane",
+    "faceMark": "none",
+    "weaponVariant": "gunbai_fan",
+    "stanceStyle": "heavy_colossus",
+    "figurineFinish": "metallic_armor",
+    "eyeStyle": "rinnegan",
+    "chestPattern": "uchiha_crest",
+    "headgear": "none",
+    "vfx": {
+      "theme": "shadow_void",
+      "projectileStyle": "fireball",
+      "slashStyle": "arc",
+      "primaryHex": 4864629,
+      "accentHex": 4352708,
+      "trailHex": 15680580
+    },
+    "transformed": {
+      "hairColor": "#e2e8f0",
+      "auraColorHex": 3718648,
+      "auraRing": true,
+      "outfitPrimary": "#312e81"
+    }
+  }
+}

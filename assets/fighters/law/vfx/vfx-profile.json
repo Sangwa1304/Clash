@@ -1,0 +1,17 @@
+{
+  "id": "law",
+  "vfx": {
+    "theme": "psychic_prism",
+    "projectileStyle": "spatial_cube",
+    "slashStyle": "arc",
+    "primaryHex": 5016782,
+    "accentHex": 15788248,
+    "trailHex": 3718648
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "spatial_cube",
+    "theme": "psychic_prism"
+  }
+}

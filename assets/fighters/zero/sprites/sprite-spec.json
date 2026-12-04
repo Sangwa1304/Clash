@@ -1,0 +1,51 @@
+{
+  "id": "zero",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#1e1b4b",
+    "secondary": "#8e7cff",
+    "accent": "#c4b5fd",
+    "hair": "#0f172a",
+    "hairTip": "#6366f1",
+    "skin": "#e2d9e8",
+    "skinShadow": "#b8adc4",
+    "eye": "#a78bfa",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#818cf8",
+    "hexPrimary": 1973067,
+    "hexAccent": 9338111
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "cyber_suit",
+    "hairVariant": "visor",
+    "faceMark": "visor",
+    "weaponVariant": "default",
+    "stanceStyle": "telekinetic",
+    "figurineFinish": "porcelain_gloss",
+    "chestPattern": "core_glow",
+    "headgear": "tactical_visor",
+    "vfx": {
+      "theme": "shadow_void",
+      "projectileStyle": "spatial_cube",
+      "slashStyle": "cross",
+      "primaryHex": 1513511,
+      "accentHex": 9338111,
+      "trailHex": 6514417
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "natsu",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#18181b",
+    "secondary": "#f59e0b",
+    "accent": "#ef4444",
+    "hair": "#f472b6",
+    "hairTip": "#fb7185",
+    "skin": "#ffd7be",
+    "skinShadow": "#deaf91",
+    "eye": "#1c1917",
+    "outfitDark": "#1c1917",
+    "weaponGlow": "#f97316",
+    "hexPrimary": 1579035,
+    "hexAccent": 16096779
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "draconic_vest",
+    "hairVariant": "natsu_pink",
+    "faceMark": "none",
+    "weaponVariant": "dragon_claws",
+    "stanceStyle": "brawler",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "ripped_wrap",
+    "headgear": "none",
+    "vfx": {
+      "theme": "crimson_fire",
+      "projectileStyle": "fireball",
+      "slashStyle": "flame",
+      "primaryHex": 15223858,
+      "accentHex": 15905610,
+      "trailHex": 16347926
+    },
+    "transformed": {
+      "dragonScales": true,
+      "auraColorHex": 16347926,
+      "weaponGlow": "#fde047",
+      "eyeColor": "#f59e0b"
+    }
+  }
+}

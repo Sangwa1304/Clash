@@ -1,0 +1,59 @@
+{
+  "id": "ichigo",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#18181b",
+    "secondary": "#f97316",
+    "accent": "#38bdf8",
+    "hair": "#f97316",
+    "hairTip": "#ea580c",
+    "skin": "#fde0cd",
+    "skinShadow": "#dfbaa1",
+    "eye": "#7c2d12",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 1579035,
+    "hexAccent": 16347926
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "shihakusho",
+    "hairVariant": "ichigo_spiky",
+    "faceMark": "none",
+    "weaponVariant": "zangetsu_cleaver",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "satin_action",
+    "chestPattern": "ripped_wrap",
+    "headgear": "none",
+    "vfx": {
+      "theme": "blade_wind",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "crescent",
+      "primaryHex": 2370360,
+      "accentHex": 15770186,
+      "trailHex": 3718648
+    },
+    "transformed": {
+      "outfitPrimary": "#09090b",
+      "outfitSecondary": "#dc2626",
+      "weaponGlow": "#ef4444",
+      "hollowMaskHalf": true,
+      "auraColorHex": 15680580,
+      "eyeColor": "#facc15"
+    }
+  }
+}

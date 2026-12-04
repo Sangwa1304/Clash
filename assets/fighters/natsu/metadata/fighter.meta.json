@@ -1,0 +1,16 @@
+{
+  "id": "natsu",
+  "name": "Natsu Dragneel",
+  "universe": "fairy_tail",
+  "status": {
+    "sprites": "complete",
+    "animations": "complete",
+    "vfx": "complete",
+    "integrated": true
+  },
+  "linkedResources": {
+    "spriteSpec": "sprites/sprite-spec.json",
+    "animations": "animations/animations.json",
+    "vfxProfile": "vfx/vfx-profile.json"
+  }
+}

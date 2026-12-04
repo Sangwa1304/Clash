@@ -1,0 +1,22 @@
+{
+  "id": "naruto",
+  "vfx": {
+    "theme": "solar_gold",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "arc",
+    "primaryHex": 15895090,
+    "accentHex": 16044620,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Mode Ermite des Six Voies",
+    "auraColorHex": 16436245,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "energy_orb",
+    "theme": "solar_gold"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "zoro",
+  "vfx": {
+    "theme": "blade_wind",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "cross",
+    "primaryHex": 3316585,
+    "accentHex": 15198183,
+    "trailHex": 4906624
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "crescent_wave",
+    "theme": "blade_wind"
+  }
+}

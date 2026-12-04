@@ -1,0 +1,51 @@
+{
+  "id": "saitama",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#eab308",
+    "secondary": "#f8fafc",
+    "accent": "#dc2626",
+    "hair": "#fde68a",
+    "hairTip": "#facc15",
+    "skin": "#fde0cd",
+    "skinShadow": "#deb49a",
+    "eye": "#111827",
+    "outfitDark": "#dc2626",
+    "weaponGlow": "#fef08a",
+    "hexPrimary": 15381256,
+    "hexAccent": 16317180
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "hero_jumpsuit",
+    "hairVariant": "saitama_bald",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "brawler",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "earth_impact",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 15255882,
+      "accentHex": 14171453,
+      "trailHex": 16777215
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "luffy",
+  "vfx": {
+    "theme": "crimson_fire",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 14235186,
+    "accentHex": 16043848,
+    "trailHex": 16281969
+  },
+  "transformation": {
+    "name": "Gear 4",
+    "auraColorHex": 15680580,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "crimson_fire"
+  }
+}

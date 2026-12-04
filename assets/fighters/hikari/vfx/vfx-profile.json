@@ -1,0 +1,22 @@
+{
+  "id": "hikari",
+  "vfx": {
+    "theme": "psychic_prism",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "arc",
+    "primaryHex": 16773544,
+    "accentHex": 7334143,
+    "trailHex": 12248829
+  },
+  "transformation": {
+    "name": "Aube Séraphique",
+    "auraColorHex": 16436245,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "kunai_shard",
+    "theme": "psychic_prism"
+  }
+}

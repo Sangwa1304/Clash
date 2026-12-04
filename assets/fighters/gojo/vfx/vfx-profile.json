@@ -1,0 +1,22 @@
+{
+  "id": "gojo",
+  "vfx": {
+    "theme": "psychic_prism",
+    "projectileStyle": "spatial_cube",
+    "slashStyle": "impact",
+    "primaryHex": 5086952,
+    "accentHex": 15267071,
+    "trailHex": 11032055
+  },
+  "transformation": {
+    "name": "Six Eyes éveillés",
+    "auraColorHex": 11032055,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "spatial_cube",
+    "theme": "psychic_prism"
+  }
+}

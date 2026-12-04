@@ -1,6 +1,7 @@
 import type { FighterConfig, MoveFrameData, WeaponType } from '../core/types';
 import { createFighterCommandProfile } from './registry';
 import type { FighterDefinition, MoveDefinition } from './combat-schema';
+import { getVisualSpec } from './visual-profiles';
 
 const UNIVERSE_ALIASES: Record<string, string> = {
   original: 'original',
@@ -118,8 +119,11 @@ export function adaptFighterDefinition(
   templates: FighterConfig[]
 ): FighterConfig {
   const universe = universeKey(definition.universe);
-  const template = templates.find((candidate) => (candidate.universe ?? 'original') === universe)
+  const sameIdTemplate = templates.find((candidate) => candidate.id === definition.id);
+  const template = sameIdTemplate
+    ?? templates.find((candidate) => (candidate.universe ?? 'original') === universe)
     ?? templates[0];
+  const visualSpec = getVisualSpec(definition.id);
   const moves = definition.moves;
   const find = (suffix: string): MoveDefinition => moves.find((move) => move.id.endsWith(suffix)) ?? moves[0];
   const light = find('-l1');
@@ -139,8 +143,8 @@ export function adaptFighterDefinition(
     },
     resourceCost: definition.ultimate.cost,
   };
-  const primary = color(definition.visualIdentity.palette[0], template.palette.hexPrimary);
-  const secondary = color(definition.visualIdentity.palette[1], template.palette.hexAccent);
+  const primary = visualSpec?.palette.hexPrimary ?? color(definition.visualIdentity.palette[0], template.palette.hexPrimary);
+  const secondary = visualSpec?.palette.hexAccent ?? color(definition.visualIdentity.palette[1], template.palette.hexAccent);
   const transformed = definition.transformation;
 
   const adapted: FighterConfig = {
@@ -173,8 +177,10 @@ export function adaptFighterDefinition(
     commandProfile: undefined,
     ultimateName: definition.ultimate.name,
     ultimateDesc: definition.ultimate.condition,
-    weaponType: weaponType(definition, template.weaponType),
-    palette: {
+    weaponType: visualSpec?.weaponType ?? weaponType(definition, template.weaponType),
+    hairStyle: visualSpec?.hairStyle ?? template.hairStyle,
+    accessory: visualSpec?.accessory ?? template.accessory,
+    palette: visualSpec ? { ...visualSpec.palette } : {
       ...template.palette,
       primary: definition.visualIdentity.palette[0] ?? template.palette.primary,
       secondary: definition.visualIdentity.palette[1] ?? template.palette.secondary,
@@ -183,6 +189,7 @@ export function adaptFighterDefinition(
       hexPrimary: primary,
       hexAccent: secondary,
     },
+    visualProfile: visualSpec?.visualProfile,
     transformation: transformed ? {
       name: transformed.name,
       durationFrames: transformed.durationFrames,
@@ -190,9 +197,9 @@ export function adaptFighterDefinition(
       damageMult: Math.min(1.6, 1 + (transformed.statModifiers.power ?? 0) * 0.035),
       speedMult: Math.min(1.4, 1 + (transformed.statModifiers.speed ?? 0) * 0.035),
       defenseMult: Math.max(0.8, 1 - (transformed.statModifiers.defense ?? 0) * 0.02),
-      auraColorHex: secondary,
+      auraColorHex: visualSpec?.visualProfile.transformed?.auraColorHex ?? secondary,
       accentColor: definition.visualIdentity.palette[1] ?? template.palette.accent,
-    } : template.transformation,
+    } : (definition.id === 'hikari' ? sameIdTemplate?.transformation : undefined),
     moves: {
       ...template.moves,
       light: frameMove(light, template.moves.light),

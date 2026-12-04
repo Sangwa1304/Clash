@@ -1,0 +1,22 @@
+{
+  "id": "kenpachi",
+  "vfx": {
+    "theme": "earth_impact",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "impact",
+    "primaryHex": 10102578,
+    "accentHex": 15783333,
+    "trailHex": 16436245
+  },
+  "transformation": {
+    "name": "Shikai Nozarashi",
+    "auraColorHex": 16436245,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "crescent_wave",
+    "theme": "earth_impact"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "sanji",
+  "name": "Sanji",
+  "universe": "one_piece",
+  "status": {
+    "sprites": "complete",
+    "animations": "complete",
+    "vfx": "complete",
+    "integrated": true
+  },
+  "linkedResources": {
+    "spriteSpec": "sprites/sprite-spec.json",
+    "animations": "animations/animations.json",
+    "vfxProfile": "vfx/vfx-profile.json"
+  }
+}

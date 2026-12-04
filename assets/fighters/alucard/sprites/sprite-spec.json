@@ -1,0 +1,59 @@
+{
+  "id": "alucard",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#991b1b",
+    "secondary": "#facc15",
+    "accent": "#ef4444",
+    "hair": "#09090b",
+    "hairTip": "#18181b",
+    "skin": "#f4e8ea",
+    "skinShadow": "#cfc0c6",
+    "eye": "#dc2626",
+    "outfitDark": "#171725",
+    "weaponGlow": "#ef4444",
+    "hexPrimary": 10033947,
+    "hexAccent": 16436245
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "trenchcoat_hunter",
+    "hairVariant": "alucard_fedora",
+    "faceMark": "red_glasses",
+    "weaponVariant": "casull_jackal",
+    "stanceStyle": "gunslinger",
+    "figurineFinish": "satin_action",
+    "eyeStyle": "demon",
+    "chestPattern": "none",
+    "headgear": "fedora",
+    "vfx": {
+      "theme": "blood_crimson",
+      "projectileStyle": "bullet_tracer",
+      "slashStyle": "cross",
+      "primaryHex": 9379377,
+      "accentHex": 1513253,
+      "trailHex": 15680580
+    },
+    "transformed": {
+      "headgear": "none",
+      "outfitPrimary": "#450a0a",
+      "auraColorHex": 14427686,
+      "eyeColor": "#ff0033",
+      "auraRing": true
+    }
+  }
+}

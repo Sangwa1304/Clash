@@ -1,0 +1,22 @@
+{
+  "id": "aizen",
+  "vfx": {
+    "theme": "shadow_void",
+    "projectileStyle": "spatial_cube",
+    "slashStyle": "arc",
+    "primaryHex": 14209735,
+    "accentHex": 8291255,
+    "trailHex": 11032055
+  },
+  "transformation": {
+    "name": "Hogyoku fusion",
+    "auraColorHex": 12616956,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "spatial_cube",
+    "theme": "shadow_void"
+  }
+}

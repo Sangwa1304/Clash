@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   vibrationEnabled: true,
   roundTime: 99,
   roundsToWin: 2,
+  onlinePlayerName: 'Shinobi',
   keyBindings: {
     left: 'a',
     right: 'd',
@@ -266,6 +267,10 @@ export class SaveSystem {
       forceTouchControls: typeof sIn.forceTouchControls === 'boolean' ? sIn.forceTouchControls : def.settings.forceTouchControls,
       portraitPreview: typeof sIn.portraitPreview === 'boolean' ? sIn.portraitPreview : def.settings.portraitPreview,
       vibrationEnabled: typeof sIn.vibrationEnabled === 'boolean' ? sIn.vibrationEnabled : def.settings.vibrationEnabled,
+      onlinePlayerName:
+        typeof sIn.onlinePlayerName === 'string' && sIn.onlinePlayerName.trim().length > 0
+          ? sIn.onlinePlayerName.trim().slice(0, 24)
+          : def.settings.onlinePlayerName,
       keyBindings: {
         left: validKey(rawKeys.left, def.settings.keyBindings.left),
         right: validKey(rawKeys.right, def.settings.keyBindings.right),

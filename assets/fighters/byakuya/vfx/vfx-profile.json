@@ -1,0 +1,22 @@
+{
+  "id": "byakuya",
+  "vfx": {
+    "theme": "petal_sakura",
+    "projectileStyle": "petal_storm",
+    "slashStyle": "petals",
+    "primaryHex": 15251913,
+    "accentHex": 15921140,
+    "trailHex": 16020150
+  },
+  "transformation": {
+    "name": "Bankai Senbonzakura Kageyoshi",
+    "auraColorHex": 16020150,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "petals",
+    "projectileStyle": "petal_storm",
+    "theme": "petal_sakura"
+  }
+}

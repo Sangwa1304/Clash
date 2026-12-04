@@ -1,0 +1,16 @@
+{
+  "id": "ichigo",
+  "name": "Ichigo Kurosaki",
+  "universe": "bleach",
+  "status": {
+    "sprites": "complete",
+    "animations": "complete",
+    "vfx": "complete",
+    "integrated": true
+  },
+  "linkedResources": {
+    "spriteSpec": "sprites/sprite-spec.json",
+    "animations": "animations/animations.json",
+    "vfxProfile": "vfx/vfx-profile.json"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "natsu",
+  "vfx": {
+    "theme": "crimson_fire",
+    "projectileStyle": "fireball",
+    "slashStyle": "flame",
+    "primaryHex": 15223858,
+    "accentHex": 15905610,
+    "trailHex": 16347926
+  },
+  "transformation": {
+    "name": "Dragon Force",
+    "auraColorHex": 16347926,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "fireball",
+    "theme": "crimson_fire"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "tatsumaki",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#09090b",
+    "secondary": "#22c55e",
+    "accent": "#86efac",
+    "hair": "#10b981",
+    "hairTip": "#34d399",
+    "skin": "#fce8df",
+    "skinShadow": "#dcbbb0",
+    "eye": "#10b981",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#4ade80",
+    "hexPrimary": 592139,
+    "hexAccent": 2278750
+  },
+  "visualProfile": {
+    "bodyBuild": "petite",
+    "outfitStyle": "esper_dress",
+    "hairVariant": "tatsumaki_curls",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "telekinetic",
+    "figurineFinish": "porcelain_gloss",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "psychic_prism",
+      "projectileStyle": "spatial_cube",
+      "slashStyle": "arc",
+      "primaryHex": 4372347,
+      "accentHex": 15135721,
+      "trailHex": 4906624
+    }
+  }
+}

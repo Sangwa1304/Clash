@@ -1,0 +1,22 @@
+{
+  "id": "itachi",
+  "vfx": {
+    "theme": "blood_crimson",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "flame",
+    "primaryHex": 11150629,
+    "accentHex": 1645096,
+    "trailHex": 14427686
+  },
+  "transformation": {
+    "name": "Mangekyo Sharingan",
+    "auraColorHex": 15680580,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "kunai_shard",
+    "theme": "blood_crimson"
+  }
+}

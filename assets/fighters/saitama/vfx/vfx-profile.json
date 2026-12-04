@@ -1,0 +1,17 @@
+{
+  "id": "saitama",
+  "vfx": {
+    "theme": "earth_impact",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 15255882,
+    "accentHex": 14171453,
+    "trailHex": 16777215
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "earth_impact"
+  }
+}

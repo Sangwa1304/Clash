@@ -1,0 +1,17 @@
+{
+  "id": "yuna",
+  "vfx": {
+    "theme": "petal_sakura",
+    "projectileStyle": "petal_storm",
+    "slashStyle": "petals",
+    "primaryHex": 12946431,
+    "accentHex": 16050431,
+    "trailHex": 15235577
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "petals",
+    "projectileStyle": "petal_storm",
+    "theme": "petal_sakura"
+  }
+}

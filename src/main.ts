@@ -11,6 +11,8 @@ import { SaveSystem } from './core/SaveSystem';
 import { FighterId, GameMode, InputState, StageId } from './core/types';
 import { VFXSystem } from './effects/VFXSystem';
 import { StageRenderer, getStageById } from './stages/stages';
+import { OnlineClient } from './multiplayer/OnlineClient';
+import { MatchStatePayload } from './multiplayer/protocol';
 import { GameModesManager } from './tournament/GameModes';
 import { UIManager } from './ui/UIManager';
 import './ui/styles.css';
@@ -67,6 +69,12 @@ let activeMatchConfig: { p1: FighterId; p2: FighterId; stage: StageId; mode: Gam
   mode: 'quick',
 };
 
+const onlineClient = new OnlineClient();
+let activeOnlineMeta: { roomId: string; yourSlot: 0 | 1; p1Name: string; p2Name: string } | null = null;
+let onlineAssetsReady = false;
+let onlineMatchEndShown = false;
+let pendingOnlineSnapshot: MatchStatePayload | null = null;
+
 const appRoot = document.querySelector<HTMLElement>('#app')!;
 let combatEngine!: CombatEngine;
 let uiManager!: UIManager;
@@ -88,6 +96,25 @@ combatEngine = new CombatEngine(scene, spritesheetBank, vfxSystem, audioEngine, 
   },
   onRoundEnd: () => {},
   onMatchEnd: (winnerIdx) => {
+    if (activeMatchConfig.mode === 'online' && activeOnlineMeta) {
+      if (onlineMatchEndShown) return;
+      onlineMatchEndShown = true;
+      const won = winnerIdx === activeOnlineMeta.yourSlot;
+      const data = saveSystem.getData();
+      data.totalMatches++;
+      if (won) {
+        data.totalWins++;
+        data.totalKos++;
+      }
+      saveSystem.save();
+      uiManager.showMatchResult({
+        won,
+        title: won ? 'VICTOIRE EN LIGNE !' : 'DÉFAITE EN LIGNE',
+        subtitle: won ? 'Duel remporté face à votre adversaire.' : 'Votre adversaire a remporté ce duel.',
+      });
+      return;
+    }
+
     const won = winnerIdx === 0;
     const data = saveSystem.getData();
     data.totalMatches++;
@@ -264,6 +291,69 @@ async function startMatch(opts: { p1: FighterId; p2: FighterId; stage: StageId; 
   });
 }
 
+async function startOnlineMatch(payload: {
+  roomId: string;
+  yourSlot: 0 | 1;
+  p1: FighterId;
+  p2: FighterId;
+  p1Name: string;
+  p2Name: string;
+  stageId: StageId;
+  roundsToWin: number;
+  roundTime: number;
+}): Promise<void> {
+  activeMatchConfig = { p1: payload.p1, p2: payload.p2, stage: payload.stageId, mode: 'online' };
+  activeOnlineMeta = {
+    roomId: payload.roomId,
+    yourSlot: payload.yourSlot,
+    p1Name: payload.p1Name,
+    p2Name: payload.p2Name,
+  };
+  onlineAssetsReady = false;
+  onlineMatchEndShown = false;
+  pendingOnlineSnapshot = null;
+
+  uiManager.enterOnlineCombat(payload.p1, payload.p2, payload.yourSlot);
+
+  const profile = qualityManager.getProfile();
+  combatEngine.setShowHitboxes(false);
+  vfxSystem.setMaxParticles(profile.maxParticles);
+
+  const stageCfg = getStageById(payload.stageId);
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const p1Cfg = getFighterById(payload.p1);
+  const p2Cfg = getFighterById(payload.p2);
+
+  await Promise.all([
+    stageRenderer.loadStage(stageCfg, profile.stageParticles, maxAniso),
+    spritesheetBank.preloadBatch([p1Cfg, p2Cfg], profile.spriteCellSize),
+  ]);
+  const metaAfterLoad = activeOnlineMeta as { roomId: string } | null;
+  if (!metaAfterLoad || metaAfterLoad.roomId !== payload.roomId) return;
+
+  audioEngine.playMusic(stageCfg.musicKey);
+  combatEngine.startOnlineViewer(
+    p1Cfg,
+    p2Cfg,
+    profile.spriteCellSize,
+    payload.roundsToWin,
+    payload.roundTime,
+    payload.yourSlot
+  );
+  onlineAssetsReady = true;
+  const bufferedSnap = pendingOnlineSnapshot as MatchStatePayload | null;
+  if (bufferedSnap && bufferedSnap.roomId === payload.roomId) {
+    combatEngine.applyOnlineSnapshot(bufferedSnap);
+    pendingOnlineSnapshot = null;
+  }
+
+  lastViewportW = 0;
+  lastViewportH = 0;
+  requestAnimationFrame(() => {
+    resizeViewport();
+  });
+}
+
 uiManager = new UIManager(
   appRoot,
   saveSystem,
@@ -272,6 +362,7 @@ uiManager = new UIManager(
   inputManager,
   modesManager,
   qualityManager,
+  onlineClient,
   {
     onStartCombat: (opts) => {
       startMatch(opts);
@@ -283,6 +374,9 @@ uiManager = new UIManager(
       startMatch(activeMatchConfig);
     },
     onExitCombat: () => {
+      activeOnlineMeta = null;
+      onlineAssetsReady = false;
+      pendingOnlineSnapshot = null;
       combatEngine.disposeActors();
       stageRenderer.clearStage();
       vfxSystem.clear();
@@ -303,6 +397,58 @@ uiManager = new UIManager(
     },
   }
 );
+
+onlineClient.setCallbacks({
+  onStateChange: () => {
+    uiManager.refreshOnlineScreen();
+  },
+  onError: (message) => {
+    uiManager.showToast(message);
+  },
+  onRoomClosed: (reason) => {
+    uiManager.showToast(reason);
+  },
+  onMatchStart: (payload) => {
+    void startOnlineMatch(payload);
+  },
+  onMatchState: (state) => {
+    if (activeMatchConfig.mode !== 'online' || !activeOnlineMeta || state.roomId !== activeOnlineMeta.roomId) {
+      return;
+    }
+    if (!onlineAssetsReady) {
+      pendingOnlineSnapshot = state;
+      return;
+    }
+    combatEngine.applyOnlineSnapshot(state);
+  },
+  onMatchEnded: (payload) => {
+    if (activeMatchConfig.mode !== 'online' || !activeOnlineMeta || payload.roomId !== activeOnlineMeta.roomId) {
+      return;
+    }
+    if (onlineMatchEndShown) return;
+    onlineMatchEndShown = true;
+    const won = payload.winnerSlot === activeOnlineMeta.yourSlot;
+    const data = saveSystem.getData();
+    data.totalMatches++;
+    if (won) data.totalWins++;
+    saveSystem.save();
+    const subtitle =
+      payload.reason === 'disconnect'
+        ? 'Adversaire déconnecté — victoire par forfait.'
+        : payload.reason === 'forfeit'
+        ? won
+          ? 'Votre adversaire a abandonné le combat.'
+          : 'Vous avez abandonné le combat.'
+        : won
+        ? 'Duel remporté face à votre adversaire.'
+        : 'Votre adversaire a remporté ce duel.';
+    uiManager.showMatchResult({
+      won,
+      title: won ? 'VICTOIRE EN LIGNE !' : 'DÉFAITE EN LIGNE',
+      subtitle,
+    });
+  },
+});
 
 uiManager.viewportMount.appendChild(renderer.domElement);
 
@@ -354,8 +500,15 @@ window.addEventListener('orientationchange', handleViewportChange);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     inputManager.clearAllInputs();
+    if (activeMatchConfig.mode === 'online') {
+      onlineClient.sendMatchInput(NEUTRAL_INPUT);
+    }
     audioEngine.setMusicPaused(true);
-    if (uiManager.getCurrentScreen() === 'combat' && combatEngine.phase === 'fight') {
+    if (
+      uiManager.getCurrentScreen() === 'combat' &&
+      activeMatchConfig.mode !== 'online' &&
+      combatEngine.phase === 'fight'
+    ) {
       uiManager.togglePause(true);
     }
   } else {
@@ -421,7 +574,38 @@ function tick(): void {
   elapsedTotal += dt;
 
   if (uiManager.getCurrentScreen() === 'combat') {
-    if (uiManager.isModalOpen()) {
+    if (activeMatchConfig.mode === 'online') {
+      if (uiManager.isModalOpen()) {
+        const nav = inputManager.pollMenuNavigation();
+        uiManager.handleMenuNavigation(nav);
+        onlineClient.sendMatchInput(NEUTRAL_INPUT);
+      } else {
+        const localInput = inputManager.poll();
+        if (localInput.justPause) {
+          uiManager.togglePause();
+          onlineClient.sendMatchInput(NEUTRAL_INPUT);
+        } else if (combatEngine.phase === 'fight') {
+          onlineClient.sendMatchInput(localInput);
+        } else {
+          onlineClient.sendMatchInput(NEUTRAL_INPUT);
+        }
+      }
+
+      combatEngine.update(dt, NEUTRAL_INPUT, NEUTRAL_INPUT);
+      vfxSystem.update(dt);
+      stageRenderer.update(dt, combatEngine.cameraX, elapsedTotal);
+
+      const shakeX = (Math.random() - 0.5) * vfxSystem.shakeAmount;
+      const shakeY = (Math.random() - 0.5) * vfxSystem.shakeAmount;
+      camera.position.x = combatEngine.cameraX + shakeX;
+      camera.position.y = CAMERA_BASE_Y + shakeY;
+      camera.zoom = combatEngine.cameraZoom;
+      camera.updateProjectionMatrix();
+
+      flashMesh.position.x = combatEngine.cameraX;
+      flashMesh.position.y = CAMERA_BASE_Y;
+      (flashMesh.material as THREE.MeshBasicMaterial).opacity = vfxSystem.flashAlpha;
+    } else if (uiManager.isModalOpen()) {
       const nav = inputManager.pollMenuNavigation();
       uiManager.handleMenuNavigation(nav);
 

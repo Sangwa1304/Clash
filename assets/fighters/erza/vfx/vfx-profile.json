@@ -1,0 +1,22 @@
+{
+  "id": "erza",
+  "vfx": {
+    "theme": "blade_wind",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "cross",
+    "primaryHex": 13027538,
+    "accentHex": 14174808,
+    "trailHex": 15680580
+  },
+  "transformation": {
+    "name": "Clear Heart Clothing",
+    "auraColorHex": 15680580,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "kunai_shard",
+    "theme": "blade_wind"
+  }
+}

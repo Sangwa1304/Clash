@@ -1,0 +1,17 @@
+{
+  "id": "takeshi",
+  "vfx": {
+    "theme": "earth_impact",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 11955013,
+    "accentHex": 14926491,
+    "trailHex": 14251782
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "earth_impact"
+  }
+}

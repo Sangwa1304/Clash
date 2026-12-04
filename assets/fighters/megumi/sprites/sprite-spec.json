@@ -1,0 +1,56 @@
+{
+  "id": "megumi",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#1e293b",
+    "secondary": "#60a5fa",
+    "accent": "#93c5fd",
+    "hair": "#0f172a",
+    "hairTip": "#1e293b",
+    "skin": "#f6dfd6",
+    "skinShadow": "#cfb4aa",
+    "eye": "#1e3a8a",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 1976635,
+    "hexAccent": 6333946
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "jujutsu_uniform",
+    "hairVariant": "megumi_urchin",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "mystic_seal",
+    "figurineFinish": "satin_action",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "shadow_void",
+      "projectileStyle": "kunai_shard",
+      "slashStyle": "arc",
+      "primaryHex": 2370108,
+      "accentHex": 7705525,
+      "trailHex": 1976635
+    },
+    "transformed": {
+      "auraColorHex": 1920728,
+      "auraRing": true,
+      "eyeColor": "#38bdf8"
+    }
+  }
+}

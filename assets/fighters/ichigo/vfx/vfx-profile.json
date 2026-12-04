@@ -1,0 +1,22 @@
+{
+  "id": "ichigo",
+  "vfx": {
+    "theme": "blade_wind",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "crescent",
+    "primaryHex": 2370360,
+    "accentHex": 15770186,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Bankai / Hollowfication",
+    "auraColorHex": 15680580,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "crescent",
+    "projectileStyle": "crescent_wave",
+    "theme": "blade_wind"
+  }
+}

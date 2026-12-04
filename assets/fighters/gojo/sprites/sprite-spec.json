@@ -1,0 +1,60 @@
+{
+  "id": "gojo",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#1e293b",
+    "secondary": "#38bdf8",
+    "accent": "#c084fc",
+    "hair": "#f8fafc",
+    "hairTip": "#e2e8f0",
+    "skin": "#fce4d4",
+    "skinShadow": "#ddc0ae",
+    "eye": "#38bdf8",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 1976635,
+    "hexAccent": 3718648
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "jujutsu_uniform",
+    "hairVariant": "gojo_fluff",
+    "faceMark": "blindfold",
+    "weaponVariant": "default",
+    "stanceStyle": "telekinetic",
+    "figurineFinish": "satin_action",
+    "eyeStyle": "six_eyes",
+    "chestPattern": "none",
+    "headgear": "blindfold",
+    "vfx": {
+      "theme": "psychic_prism",
+      "projectileStyle": "spatial_cube",
+      "slashStyle": "impact",
+      "primaryHex": 5086952,
+      "accentHex": 15267071,
+      "trailHex": 11032055
+    },
+    "transformed": {
+      "headgear": "none",
+      "faceMark": "none",
+      "eyeColor": "#38bdf8",
+      "auraColorHex": 11032055,
+      "auraRing": true,
+      "weaponGlow": "#c084fc"
+    }
+  }
+}

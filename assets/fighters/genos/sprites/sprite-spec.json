@@ -1,0 +1,52 @@
+{
+  "id": "genos",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#334155",
+    "secondary": "#f97316",
+    "accent": "#facc15",
+    "hair": "#fde047",
+    "hairTip": "#f59e0b",
+    "skin": "#fde2d2",
+    "skinShadow": "#d7b4a0",
+    "eye": "#facc15",
+    "outfitDark": "#0f172a",
+    "weaponGlow": "#fb923c",
+    "hexPrimary": 3359061,
+    "hexAccent": 16347926
+  },
+  "visualProfile": {
+    "bodyBuild": "cyborg",
+    "outfitStyle": "cyborg_armor",
+    "hairVariant": "genos_cyborg",
+    "faceMark": "none",
+    "weaponVariant": "cyborg_incinerator",
+    "stanceStyle": "brawler",
+    "figurineFinish": "metallic_armor",
+    "eyeStyle": "cyborg",
+    "chestPattern": "core_glow",
+    "headgear": "none",
+    "vfx": {
+      "theme": "crimson_fire",
+      "projectileStyle": "bullet_tracer",
+      "slashStyle": "flame",
+      "primaryHex": 14146789,
+      "accentHex": 15764530,
+      "trailHex": 16347926
+    }
+  }
+}

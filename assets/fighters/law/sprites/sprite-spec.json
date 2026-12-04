@@ -1,0 +1,51 @@
+{
+  "id": "law",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#facc15",
+    "secondary": "#0f172a",
+    "accent": "#38bdf8",
+    "hair": "#09090b",
+    "hairTip": "#1f2937",
+    "skin": "#fce3d2",
+    "skinShadow": "#d7b39e",
+    "eye": "#475569",
+    "outfitDark": "#111827",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 16436245,
+    "hexAccent": 988970
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "hoodie_coat",
+    "hairVariant": "law_cap",
+    "faceMark": "none",
+    "weaponVariant": "kikoku_odachi",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "satin_action",
+    "chestPattern": "cursed_marks",
+    "headgear": "spotted_cap",
+    "vfx": {
+      "theme": "psychic_prism",
+      "projectileStyle": "spatial_cube",
+      "slashStyle": "arc",
+      "primaryHex": 5016782,
+      "accentHex": 15788248,
+      "trailHex": 3718648
+    }
+  }
+}

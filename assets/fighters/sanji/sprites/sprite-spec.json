@@ -1,0 +1,56 @@
+{
+  "id": "sanji",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#1e293b",
+    "secondary": "#facc15",
+    "accent": "#fb923c",
+    "hair": "#facc15",
+    "hairTip": "#eab308",
+    "skin": "#ffd9bf",
+    "skinShadow": "#dfb294",
+    "eye": "#0284c7",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#fb923c",
+    "hexPrimary": 1976635,
+    "hexAccent": 16436245
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "double_suit",
+    "hairVariant": "sanji_swoop",
+    "faceMark": "swirly_brow",
+    "weaponVariant": "default",
+    "stanceStyle": "brawler",
+    "figurineFinish": "satin_action",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "crimson_fire",
+      "projectileStyle": "fireball",
+      "slashStyle": "flame",
+      "primaryHex": 2505313,
+      "accentHex": 15972428,
+      "trailHex": 16347926
+    },
+    "transformed": {
+      "weaponGlow": "#38bdf8",
+      "auraColorHex": 3718648,
+      "outfitSecondary": "#60a5fa"
+    }
+  }
+}

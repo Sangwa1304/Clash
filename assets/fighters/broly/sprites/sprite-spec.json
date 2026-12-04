@@ -1,0 +1,58 @@
+{
+  "id": "broly",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#16a34a",
+    "secondary": "#a855f7",
+    "accent": "#facc15",
+    "hair": "#09090b",
+    "hairTip": "#14532d",
+    "skin": "#f1c6a8",
+    "skinShadow": "#c89878",
+    "eye": "#1f2937",
+    "outfitDark": "#27272a",
+    "weaponGlow": "#4ade80",
+    "hexPrimary": 1483594,
+    "hexAccent": 11032055
+  },
+  "visualProfile": {
+    "bodyBuild": "hulking",
+    "outfitStyle": "martial_tight",
+    "hairVariant": "broly_wild",
+    "faceMark": "cheek_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "heavy_colossus",
+    "figurineFinish": "metallic_armor",
+    "chestPattern": "x_scar",
+    "headgear": "none",
+    "vfx": {
+      "theme": "earth_impact",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 3721083,
+      "accentHex": 15851349,
+      "trailHex": 4906624
+    },
+    "transformed": {
+      "hairColor": "#84cc16",
+      "hairTip": "#bef264",
+      "eyeColor": "#ffffff",
+      "auraColorHex": 8702998,
+      "weaponGlow": "#bef264"
+    }
+  }
+}

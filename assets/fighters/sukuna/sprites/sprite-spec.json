@@ -1,0 +1,58 @@
+{
+  "id": "sukuna",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f8fafc",
+    "secondary": "#dc2626",
+    "accent": "#09090b",
+    "hair": "#fda4af",
+    "hairTip": "#fb7185",
+    "skin": "#f5d2be",
+    "skinShadow": "#cba38f",
+    "eye": "#dc2626",
+    "outfitDark": "#18181b",
+    "weaponGlow": "#ef4444",
+    "hexPrimary": 16317180,
+    "hexAccent": 14427686
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "cursed_kimono",
+    "hairVariant": "sukuna_swept",
+    "faceMark": "cursed_tattoos",
+    "weaponVariant": "cursed_fists",
+    "stanceStyle": "brawler",
+    "figurineFinish": "satin_action",
+    "eyeStyle": "demon",
+    "chestPattern": "cursed_marks",
+    "headgear": "none",
+    "vfx": {
+      "theme": "cursed_black",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "cross",
+      "primaryHex": 10824762,
+      "accentHex": 15849405,
+      "trailHex": 14427686
+    },
+    "transformed": {
+      "outfitPrimary": "#18181b",
+      "auraColorHex": 14427686,
+      "eyeColor": "#ff0033",
+      "auraRing": true
+    }
+  }
+}

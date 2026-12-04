@@ -1,0 +1,51 @@
+{
+  "id": "tanjiro",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#15803d",
+    "secondary": "#09090b",
+    "accent": "#dc2626",
+    "hair": "#450a0a",
+    "hairTip": "#7f1d1d",
+    "skin": "#fde0cd",
+    "skinShadow": "#deb49a",
+    "eye": "#991b1b",
+    "outfitDark": "#1c1917",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 1409085,
+    "hexAccent": 592139
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "haori_slayer",
+    "hairVariant": "tanjiro_forehead",
+    "faceMark": "hanafuda",
+    "weaponVariant": "nichirin_black",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "haori_checker",
+    "headgear": "none",
+    "vfx": {
+      "theme": "water_wave",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "water",
+      "primaryHex": 2846110,
+      "accentHex": 14171189,
+      "trailHex": 3718648
+    }
+  }
+}

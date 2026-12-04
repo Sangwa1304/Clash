@@ -1,0 +1,17 @@
+{
+  "id": "tanjiro",
+  "vfx": {
+    "theme": "water_wave",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "water",
+    "primaryHex": 2846110,
+    "accentHex": 14171189,
+    "trailHex": 3718648
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "water",
+    "projectileStyle": "crescent_wave",
+    "theme": "water_wave"
+  }
+}

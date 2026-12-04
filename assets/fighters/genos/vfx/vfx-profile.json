@@ -1,0 +1,17 @@
+{
+  "id": "genos",
+  "vfx": {
+    "theme": "crimson_fire",
+    "projectileStyle": "bullet_tracer",
+    "slashStyle": "flame",
+    "primaryHex": 14146789,
+    "accentHex": 15764530,
+    "trailHex": 16347926
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "bullet_tracer",
+    "theme": "crimson_fire"
+  }
+}

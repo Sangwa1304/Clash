@@ -1,0 +1,22 @@
+{
+  "id": "eren",
+  "vfx": {
+    "theme": "earth_impact",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 5799242,
+    "accentHex": 10307896,
+    "trailHex": 16096779
+  },
+  "transformation": {
+    "name": "Titan Assaillant",
+    "auraColorHex": 15680580,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "earth_impact"
+  }
+}

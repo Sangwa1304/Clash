@@ -1,0 +1,22 @@
+{
+  "id": "sukuna",
+  "vfx": {
+    "theme": "cursed_black",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "cross",
+    "primaryHex": 10824762,
+    "accentHex": 15849405,
+    "trailHex": 14427686
+  },
+  "transformation": {
+    "name": "Forme originelle",
+    "auraColorHex": 14427686,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "crescent_wave",
+    "theme": "cursed_black"
+  }
+}

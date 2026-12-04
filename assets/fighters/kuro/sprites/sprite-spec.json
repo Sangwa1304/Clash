@@ -1,0 +1,58 @@
+{
+  "id": "kuro",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#312e81",
+    "secondary": "#a855f7",
+    "accent": "#c084fc",
+    "hair": "#18181b",
+    "hairTip": "#7e22ce",
+    "skin": "#f3d8ce",
+    "skinShadow": "#cfaea1",
+    "eye": "#a855f7",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#9b69ff",
+    "hexPrimary": 3223169,
+    "hexAccent": 11032055
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "ninja_vest",
+    "hairVariant": "slicked",
+    "faceMark": "oni_mask",
+    "weaponVariant": "default",
+    "stanceStyle": "assassin",
+    "figurineFinish": "satin_action",
+    "chestPattern": "none",
+    "headgear": "oni_horn_mask",
+    "vfx": {
+      "theme": "shadow_void",
+      "projectileStyle": "kunai_shard",
+      "slashStyle": "cross",
+      "primaryHex": 2169657,
+      "accentHex": 10185215,
+      "trailHex": 8266446
+    },
+    "transformed": {
+      "hairColor": "#a855f7",
+      "eyeColor": "#f43f5e",
+      "outfitDark": "#030712",
+      "auraColorHex": 9647082,
+      "auraRing": true
+    }
+  }
+}

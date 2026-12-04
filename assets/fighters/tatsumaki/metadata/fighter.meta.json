@@ -1,0 +1,16 @@
+{
+  "id": "tatsumaki",
+  "name": "Tatsumaki",
+  "universe": "one_punch_man",
+  "status": {
+    "sprites": "complete",
+    "animations": "complete",
+    "vfx": "complete",
+    "integrated": true
+  },
+  "linkedResources": {
+    "spriteSpec": "sprites/sprite-spec.json",
+    "animations": "animations/animations.json",
+    "vfxProfile": "vfx/vfx-profile.json"
+  }
+}

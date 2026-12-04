@@ -1,0 +1,22 @@
+{
+  "id": "shinra",
+  "vfx": {
+    "theme": "crimson_fire",
+    "projectileStyle": "fireball",
+    "slashStyle": "flame",
+    "primaryHex": 16735010,
+    "accentHex": 16761415,
+    "trailHex": 16347926
+  },
+  "transformation": {
+    "name": "Cœur du Phénix",
+    "auraColorHex": 16735010,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "fireball",
+    "theme": "crimson_fire"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "id": "erza",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#cbd5e1",
+    "secondary": "#dc2626",
+    "accent": "#1d4ed8",
+    "hair": "#dc2626",
+    "hairTip": "#b91c1c",
+    "skin": "#fce5db",
+    "skinShadow": "#dbb6a6",
+    "eye": "#7c2d12",
+    "outfitDark": "#1e3a8a",
+    "weaponGlow": "#e2e8f0",
+    "hexPrimary": 13358561,
+    "hexAccent": 14427686
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "valkyrie_armor",
+    "hairVariant": "erza_scarlet",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "metallic_armor",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "blade_wind",
+      "projectileStyle": "kunai_shard",
+      "slashStyle": "cross",
+      "primaryHex": 13027538,
+      "accentHex": 14174808,
+      "trailHex": 15680580
+    },
+    "transformed": {
+      "outfitStyle": "haramaki_kimono",
+      "outfitPrimary": "#f8fafc",
+      "outfitSecondary": "#ef4444",
+      "auraColorHex": 15680580,
+      "weaponGlow": "#fde047"
+    }
+  }
+}

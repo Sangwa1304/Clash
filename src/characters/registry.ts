@@ -1,11 +1,15 @@
 import {
   FighterConfig,
   FighterId,
+  FighterVisualProfile,
   MoveFrameData,
+  StanceStyle,
   UniverseGroupId,
+  VfxTheme,
   WeaponCategory,
   WeaponType,
 } from '../core/types';
+import { getVisualSpec } from './visual-profiles';
 
 export interface SheetValidationResult {
   valid: boolean;
@@ -169,14 +173,95 @@ export function createFighterCommandProfile(raw: FighterConfig): FighterConfig['
   };
 }
 
+export function createDefaultVisualProfile(raw: FighterConfig): FighterVisualProfile {
+  if (raw.visualProfile) return raw.visualProfile;
+  const cat = raw.weaponCategory ?? inferWeaponCategory(raw.weaponType);
+  const stanceStyle: StanceStyle =
+    cat === 'blade'
+      ? raw.weaponType === 'kunai' || raw.weaponType === 'sickles'
+        ? 'assassin'
+        : 'swordsman'
+      : cat === 'wind'
+      ? 'telekinetic'
+      : raw.weight >= 1.18
+      ? 'heavy_colossus'
+      : 'martial';
+
+  const el = raw.element.toLowerCase();
+  const theme: VfxTheme =
+    el.includes('foudre') || el.includes('éclair')
+      ? 'lightning'
+      : el.includes('feu') || el.includes('flamme') || el.includes('chaleur')
+      ? 'crimson_fire'
+      : el.includes('glace') || el.includes('eau')
+      ? 'water_wave'
+      : el.includes('ombre') || el.includes('ténèbres') || el.includes('néant')
+      ? 'shadow_void'
+      : el.includes('lumière') || el.includes('soleil')
+      ? 'solar_gold'
+      : cat === 'blade'
+      ? 'blade_wind'
+      : 'ki_flame';
+
+  return {
+    bodyBuild: raw.weight >= 1.18 ? 'hulking' : raw.weight <= 0.88 ? 'slim' : 'athletic',
+    outfitStyle:
+      raw.accessory === 'cloak'
+        ? 'uchiha_robe'
+        : raw.accessory === 'armor' || raw.accessory === 'pauldrons'
+        ? 'valkyrie_armor'
+        : raw.hairStyle === 'visor'
+        ? 'cyber_suit'
+        : 'gi_sash',
+    hairVariant: raw.hairStyle,
+    faceMark: raw.accessory === 'oni_mask' ? 'oni_mask' : raw.accessory === 'blindfold' ? 'blindfold' : 'none',
+    weaponVariant: 'default',
+    stanceStyle,
+    headgear:
+      raw.accessory === 'straw_hat'
+        ? 'straw_hat'
+        : raw.accessory === 'blindfold'
+        ? 'blindfold'
+        : raw.accessory === 'goggles'
+        ? 'goggles'
+        : raw.accessory === 'headband'
+        ? 'leaf_headband'
+        : 'none',
+    vfx: {
+      theme,
+      projectileStyle: cat === 'blade' ? 'crescent_wave' : raw.weaponType === 'kunai' ? 'kunai_shard' : 'energy_orb',
+      slashStyle: theme === 'lightning' ? 'lightning' : theme === 'crimson_fire' ? 'flame' : cat === 'blade' ? 'arc' : 'impact',
+      primaryHex: raw.palette.hexPrimary,
+      accentHex: raw.palette.hexAccent,
+      trailHex: raw.palette.hexAccent,
+    },
+    transformed: raw.transformation
+      ? {
+          auraColorHex: raw.transformation.auraColorHex,
+          weaponGlow: raw.transformation.accentColor,
+        }
+      : undefined,
+  };
+}
+
 export function normalizeFighterSheet(raw: FighterConfig): FighterConfig {
   const throwMove = raw.moves.throw ?? { ...DEFAULT_THROW_MOVE };
   const airAttack = raw.moves.airAttack ?? { ...DEFAULT_AIR_MOVE };
-  return {
+  const weaponCategory = raw.weaponCategory ?? inferWeaponCategory(raw.weaponType);
+  const spec = getVisualSpec(raw.id);
+  const withCat: FighterConfig = {
     ...raw,
+    weaponCategory,
+    weaponType: spec?.weaponType ?? raw.weaponType,
+    hairStyle: spec?.hairStyle ?? raw.hairStyle,
+    accessory: spec?.accessory ?? raw.accessory,
+    palette: spec?.palette ? { ...spec.palette } : raw.palette,
+  };
+  return {
+    ...withCat,
     universe: raw.universe ?? 'original',
-    commandProfile: createFighterCommandProfile(raw),
-    weaponCategory: raw.weaponCategory ?? inferWeaponCategory(raw.weaponType),
+    commandProfile: createFighterCommandProfile(withCat),
+    visualProfile: raw.visualProfile ?? spec?.visualProfile ?? createDefaultVisualProfile(withCat),
     moves: {
       ...raw.moves,
       light: {

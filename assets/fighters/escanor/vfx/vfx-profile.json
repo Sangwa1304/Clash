@@ -1,0 +1,22 @@
+{
+  "id": "escanor",
+  "vfx": {
+    "theme": "solar_gold",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "flame",
+    "primaryHex": 15312189,
+    "accentHex": 16245921,
+    "trailHex": 16436245
+  },
+  "transformation": {
+    "name": "The One",
+    "auraColorHex": 16436245,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "energy_orb",
+    "theme": "solar_gold"
+  }
+}

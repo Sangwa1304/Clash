@@ -1,0 +1,22 @@
+{
+  "id": "garou",
+  "vfx": {
+    "theme": "water_wave",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "water",
+    "primaryHex": 12109010,
+    "accentHex": 11873346,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Monstre éveillé",
+    "auraColorHex": 14753096,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "water",
+    "projectileStyle": "crescent_wave",
+    "theme": "water_wave"
+  }
+}

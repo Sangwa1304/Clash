@@ -1,0 +1,51 @@
+{
+  "id": "takeshi",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#92400e",
+    "secondary": "#d97706",
+    "accent": "#e3c29b",
+    "hair": "#292524",
+    "hairTip": "#78350f",
+    "skin": "#eec1a3",
+    "skinShadow": "#ca9677",
+    "eye": "#78350f",
+    "outfitDark": "#3f2e21",
+    "weaponGlow": "#f59e0b",
+    "hexPrimary": 9584654,
+    "hexAccent": 14251782
+  },
+  "visualProfile": {
+    "bodyBuild": "hulking",
+    "outfitStyle": "martial_tight",
+    "hairVariant": "wild",
+    "faceMark": "forehead_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "heavy_colossus",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "ripped_wrap",
+    "headgear": "none",
+    "vfx": {
+      "theme": "earth_impact",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 11955013,
+      "accentHex": 14926491,
+      "trailHex": 14251782
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "id": "byakuya",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f1f5f9",
+    "secondary": "#f472b6",
+    "accent": "#e8b9c9",
+    "hair": "#0f172a",
+    "hairTip": "#1e293b",
+    "skin": "#fce8df",
+    "skinShadow": "#d9bbb0",
+    "eye": "#475569",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#f472b6",
+    "hexPrimary": 15857145,
+    "hexAccent": 16020150
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "captain_haori",
+    "hairVariant": "byakuya_kenseikan",
+    "faceMark": "none",
+    "weaponVariant": "senbonzakura_blade",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "porcelain_gloss",
+    "chestPattern": "none",
+    "headgear": "hairpins",
+    "vfx": {
+      "theme": "petal_sakura",
+      "projectileStyle": "petal_storm",
+      "slashStyle": "petals",
+      "primaryHex": 15251913,
+      "accentHex": 15921140,
+      "trailHex": 16020150
+    },
+    "transformed": {
+      "auraColorHex": 16020150,
+      "auraRing": true,
+      "weaponGlow": "#fbcfe8"
+    }
+  }
+}

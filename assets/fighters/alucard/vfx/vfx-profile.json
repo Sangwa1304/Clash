@@ -1,0 +1,22 @@
+{
+  "id": "alucard",
+  "vfx": {
+    "theme": "blood_crimson",
+    "projectileStyle": "bullet_tracer",
+    "slashStyle": "cross",
+    "primaryHex": 9379377,
+    "accentHex": 1513253,
+    "trailHex": 15680580
+  },
+  "transformation": {
+    "name": "Level Zero",
+    "auraColorHex": 14427686,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "bullet_tracer",
+    "theme": "blood_crimson"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "levi",
+  "vfx": {
+    "theme": "blade_wind",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "cross",
+    "primaryHex": 5989745,
+    "accentHex": 14213608,
+    "trailHex": 9741240
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "crescent_wave",
+    "theme": "blade_wind"
+  }
+}

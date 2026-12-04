@@ -1,0 +1,58 @@
+{
+  "id": "nezuko",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f472b6",
+    "secondary": "#dc2626",
+    "accent": "#4ade80",
+    "hair": "#18181b",
+    "hairTip": "#f97316",
+    "skin": "#fce7e1",
+    "skinShadow": "#d8b7af",
+    "eye": "#ec4899",
+    "outfitDark": "#271722",
+    "weaponGlow": "#fb7185",
+    "hexPrimary": 16020150,
+    "hexAccent": 14427686
+  },
+  "visualProfile": {
+    "bodyBuild": "petite",
+    "outfitStyle": "demon_kimono",
+    "hairVariant": "nezuko_waves",
+    "faceMark": "bamboo_muzzle",
+    "weaponVariant": "dragon_claws",
+    "stanceStyle": "brawler",
+    "figurineFinish": "vinyl_matte",
+    "eyeStyle": "demon",
+    "chestPattern": "haori_half",
+    "headgear": "hairpins",
+    "vfx": {
+      "theme": "blood_crimson",
+      "projectileStyle": "fireball",
+      "slashStyle": "flame",
+      "primaryHex": 14191546,
+      "accentHex": 16007006,
+      "trailHex": 16478597
+    },
+    "transformed": {
+      "faceMark": "cursed_tattoos",
+      "eyeColor": "#ff1e56",
+      "auraColorHex": 16007006,
+      "headgear": "oni_horn_mask"
+    }
+  }
+}

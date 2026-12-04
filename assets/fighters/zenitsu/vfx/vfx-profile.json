@@ -1,0 +1,17 @@
+{
+  "id": "zenitsu",
+  "vfx": {
+    "theme": "lightning",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "lightning",
+    "primaryHex": 15845941,
+    "accentHex": 3718648,
+    "trailHex": 16638023
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "lightning",
+    "projectileStyle": "crescent_wave",
+    "theme": "lightning"
+  }
+}

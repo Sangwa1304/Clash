@@ -1,0 +1,59 @@
+{
+  "id": "akira",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#0ea5e9",
+    "secondary": "#e0f2fe",
+    "accent": "#38bdf8",
+    "hair": "#0f172a",
+    "hairTip": "#22d3ee",
+    "skin": "#ffd7be",
+    "skinShadow": "#e2b296",
+    "eye": "#0284c7",
+    "outfitDark": "#172554",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 959977,
+    "hexAccent": 14742270
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "gi_sash",
+    "hairVariant": "spiky",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "martial",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "undershirt",
+    "headgear": "leaf_headband",
+    "vfx": {
+      "theme": "ki_flame",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "arc",
+      "primaryHex": 2148840,
+      "accentHex": 15268863,
+      "trailHex": 3718648
+    },
+    "transformed": {
+      "hairColor": "#38bdf8",
+      "hairTip": "#ffffff",
+      "eyeColor": "#e0f2fe",
+      "auraColorHex": 3718648,
+      "auraRing": true,
+      "weaponGlow": "#bae6fd"
+    }
+  }
+}

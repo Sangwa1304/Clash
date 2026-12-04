@@ -1,0 +1,58 @@
+{
+  "id": "raizen",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#2563eb",
+    "secondary": "#facc15",
+    "accent": "#a58aff",
+    "hair": "#fef08a",
+    "hairTip": "#38bdf8",
+    "skin": "#fce4d4",
+    "skinShadow": "#dfb89e",
+    "eye": "#38bdf8",
+    "outfitDark": "#1e1b4b",
+    "weaponGlow": "#60a5fa",
+    "hexPrimary": 2450411,
+    "hexAccent": 16436245
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "ninja_vest",
+    "hairVariant": "swept",
+    "faceMark": "cheek_paint",
+    "weaponVariant": "dragon_claws",
+    "stanceStyle": "assassin",
+    "figurineFinish": "satin_action",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "lightning",
+      "projectileStyle": "kunai_shard",
+      "slashStyle": "lightning",
+      "primaryHex": 3586815,
+      "accentHex": 16436245,
+      "trailHex": 10849023
+    },
+    "transformed": {
+      "hairColor": "#e0f2fe",
+      "hairTip": "#facc15",
+      "eyeColor": "#fef08a",
+      "auraColorHex": 3718648,
+      "weaponGlow": "#facc15"
+    }
+  }
+}

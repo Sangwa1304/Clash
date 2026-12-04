@@ -1,0 +1,59 @@
+{
+  "id": "garou",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#1e293b",
+    "secondary": "#38bdf8",
+    "accent": "#e11d48",
+    "hair": "#e2e8f0",
+    "hairTip": "#94a3b8",
+    "skin": "#f5cfb6",
+    "skinShadow": "#cda084",
+    "eye": "#f59e0b",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 1976635,
+    "hexAccent": 3718648
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "martial_tight",
+    "hairVariant": "garou_horns",
+    "faceMark": "eye_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "martial",
+    "figurineFinish": "satin_action",
+    "chestPattern": "ripped_wrap",
+    "headgear": "none",
+    "vfx": {
+      "theme": "water_wave",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "water",
+      "primaryHex": 12109010,
+      "accentHex": 11873346,
+      "trailHex": 3718648
+    },
+    "transformed": {
+      "hairColor": "#09090b",
+      "outfitPrimary": "#09090b",
+      "eyeColor": "#ef4444",
+      "auraColorHex": 14753096,
+      "auraRing": true,
+      "weaponGlow": "#e11d48"
+    }
+  }
+}

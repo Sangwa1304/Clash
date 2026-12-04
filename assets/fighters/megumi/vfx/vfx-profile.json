@@ -1,0 +1,22 @@
+{
+  "id": "megumi",
+  "vfx": {
+    "theme": "shadow_void",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "arc",
+    "primaryHex": 2370108,
+    "accentHex": 7705525,
+    "trailHex": 1976635
+  },
+  "transformation": {
+    "name": "Chimera Shadow Garden",
+    "auraColorHex": 1920728,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "kunai_shard",
+    "theme": "shadow_void"
+  }
+}

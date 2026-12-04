@@ -1,0 +1,57 @@
+{
+  "id": "itachi",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#09090b",
+    "secondary": "#dc2626",
+    "accent": "#f8fafc",
+    "hair": "#0f172a",
+    "hairTip": "#1e293b",
+    "skin": "#fbe4d8",
+    "skinShadow": "#d4b4a3",
+    "eye": "#ef4444",
+    "outfitDark": "#09090b",
+    "weaponGlow": "#ef4444",
+    "hexPrimary": 592139,
+    "hexAccent": 14427686
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "akatsuki_cloak",
+    "hairVariant": "itachi_low_tail",
+    "faceMark": "forehead_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "assassin",
+    "figurineFinish": "satin_action",
+    "eyeStyle": "sharingan",
+    "chestPattern": "akatsuki_clouds",
+    "headgear": "leaf_headband",
+    "vfx": {
+      "theme": "blood_crimson",
+      "projectileStyle": "kunai_shard",
+      "slashStyle": "flame",
+      "primaryHex": 11150629,
+      "accentHex": 1645096,
+      "trailHex": 14427686
+    },
+    "transformed": {
+      "eyeColor": "#ff1e42",
+      "auraColorHex": 15680580,
+      "weaponGlow": "#f97316"
+    }
+  }
+}

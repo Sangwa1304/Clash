@@ -1,0 +1,17 @@
+{
+  "id": "mikasa",
+  "vfx": {
+    "theme": "blade_wind",
+    "projectileStyle": "kunai_shard",
+    "slashStyle": "cross",
+    "primaryHex": 3423560,
+    "accentHex": 10991558,
+    "trailHex": 14427686
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "kunai_shard",
+    "theme": "blade_wind"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "zoro",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#15803d",
+    "secondary": "#e2e8f0",
+    "accent": "#dc2626",
+    "hair": "#22c55e",
+    "hairTip": "#16a34a",
+    "skin": "#f3cfb6",
+    "skinShadow": "#cda285",
+    "eye": "#1e293b",
+    "outfitDark": "#14532d",
+    "weaponGlow": "#4ade80",
+    "hexPrimary": 1409085,
+    "hexAccent": 14870768
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "haramaki_kimono",
+    "hairVariant": "zoro_moss",
+    "faceMark": "eye_scar",
+    "weaponVariant": "santoryu",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "satin_action",
+    "chestPattern": "x_scar",
+    "headgear": "none",
+    "vfx": {
+      "theme": "blade_wind",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "cross",
+      "primaryHex": 3316585,
+      "accentHex": 15198183,
+      "trailHex": 4906624
+    }
+  }
+}

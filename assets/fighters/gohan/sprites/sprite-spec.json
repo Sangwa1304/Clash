@@ -1,0 +1,59 @@
+{
+  "id": "gohan",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#5b21b6",
+    "secondary": "#dc2626",
+    "accent": "#f8fafc",
+    "hair": "#0f172a",
+    "hairTip": "#1e293b",
+    "skin": "#ffd7be",
+    "skinShadow": "#deae90",
+    "eye": "#111827",
+    "outfitDark": "#3b0764",
+    "weaponGlow": "#c084fc",
+    "hexPrimary": 5972406,
+    "hexAccent": 14427686
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "gi_sash",
+    "hairVariant": "spiky",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "martial",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "none",
+    "headgear": "none",
+    "vfx": {
+      "theme": "ki_flame",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 6966215,
+      "accentHex": 15790320,
+      "trailHex": 12616956
+    },
+    "transformed": {
+      "hairVariant": "gohan_beast",
+      "hairColor": "#f1f5f9",
+      "hairTip": "#e2e8f0",
+      "eyeColor": "#ef4444",
+      "auraColorHex": 14870768,
+      "weaponGlow": "#f43f5e"
+    }
+  }
+}

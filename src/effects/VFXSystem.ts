@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SlashVisualStyle, VfxTheme } from '../core/types';
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -281,19 +282,42 @@ export class VFXSystem {
     slot.endScale = endScale;
   }
 
-  public spawnSlashArc(x: number, y: number, facing: 1 | -1, colorHex: number, scale = 1.2): void {
-    const slot = this.slashPool.find((s) => !s.active) ?? this.createSlashSlot();
-    const mat = slot.mesh.material as THREE.MeshBasicMaterial;
-    mat.color.setHex(colorHex);
-    mat.opacity = 0.95;
-    slot.mesh.position.set(x + facing * 0.35, y, 3.4);
-    slot.mesh.scale.set(facing * scale, scale, 1);
-    slot.mesh.rotation.z = (Math.random() - 0.5) * 0.7;
-    slot.mesh.visible = true;
-    slot.active = true;
-    slot.life = 0.16;
-    slot.maxLife = 0.16;
-    slot.vx = facing * 2.2;
+  public spawnSlashArc(
+    x: number,
+    y: number,
+    facing: 1 | -1,
+    colorHex: number,
+    scale = 1.2,
+    style: SlashVisualStyle = 'arc'
+  ): void {
+    const count = style === 'cross' ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const slot = this.slashPool.find((s) => !s.active) ?? this.createSlashSlot();
+      const mat = slot.mesh.material as THREE.MeshBasicMaterial;
+      mat.color.setHex(i === 1 ? 0xffffff : colorHex);
+      mat.opacity = 0.95;
+      slot.mesh.position.set(x + facing * 0.35, y, 3.4);
+      const sx = style === 'crescent' ? facing * scale * 1.25 : style === 'impact' ? facing * scale * 0.88 : facing * scale;
+      const sy = style === 'lightning' ? scale * 0.72 : style === 'water' ? scale * 1.15 : scale;
+      slot.mesh.scale.set(sx, sy, 1);
+      if (style === 'cross') {
+        slot.mesh.rotation.z = i === 0 ? 0.65 : -0.65;
+      } else if (style === 'lightning') {
+        slot.mesh.rotation.z = (Math.random() - 0.5) * 1.4;
+      } else {
+        slot.mesh.rotation.z = (Math.random() - 0.5) * 0.7;
+      }
+      slot.mesh.visible = true;
+      slot.active = true;
+      slot.life = style === 'crescent' ? 0.2 : 0.16;
+      slot.maxLife = slot.life;
+      slot.vx = facing * (style === 'crescent' ? 3.2 : 2.2);
+    }
+
+    if (style === 'petals' || style === 'flame' || style === 'water' || style === 'lightning') {
+      const sparkCount = style === 'petals' ? 5 : 4;
+      this.spawnHitSparks(x + facing * 0.65, y, colorHex, sparkCount, style === 'petals' ? 3.5 : 5.5);
+    }
   }
 
   public spawnBeam(
@@ -343,6 +367,111 @@ export class VFXSystem {
       slot.maxLife = 0.38;
       slot.vx = (Math.random() > 0.5 ? 1 : -1) * (18 + Math.random() * 14);
     }
+  }
+
+  public spawnThemedBurst(
+    x: number,
+    y: number,
+    theme: VfxTheme,
+    primaryHex: number,
+    accentHex: number,
+    intensity = 1
+  ): void {
+    const count = Math.max(4, Math.round(10 * intensity));
+    const speed = theme === 'lightning' || theme === 'blade_wind' ? 9.5 : theme === 'petal_sakura' ? 4.2 : 7.0;
+    const gravity = theme === 'petal_sakura' || theme === 'psychic_prism' ? 2.4 : theme === 'crimson_fire' || theme === 'solar_gold' ? -4.2 : 11;
+
+    for (let i = 0; i < count; i++) {
+      const slot = this.acquireParticle();
+      if (!slot) break;
+      const mat = slot.mesh.material as THREE.MeshBasicMaterial;
+      mat.color.setHex(i % 2 === 0 ? primaryHex : accentHex);
+      mat.opacity = 0.92;
+
+      slot.mesh.position.set(x + (Math.random() - 0.5) * 0.45, y + (Math.random() - 0.5) * 0.45, 3.52);
+      slot.mesh.scale.setScalar(1);
+      slot.mesh.visible = true;
+
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const mag = (0.4 + Math.random() * 0.8) * speed * Math.min(1.5, intensity);
+      slot.active = true;
+      slot.vx = Math.cos(angle) * mag;
+      slot.vy = Math.sin(angle) * mag + (gravity < 0 ? 2.2 : 0.8);
+      slot.gravity = gravity;
+      slot.maxLife = theme === 'petal_sakura' ? 0.72 : 0.46;
+      slot.life = slot.maxLife * (0.7 + Math.random() * 0.3);
+      slot.scaleStart = theme === 'earth_impact' ? 1.3 : 0.9;
+      slot.scaleEnd = 0.08;
+    }
+
+    if (intensity >= 1.1) {
+      this.spawnShockwave(x, y, primaryHex, 2.2 * Math.min(2, intensity));
+    }
+  }
+
+  public spawnProjectileTrail(
+    x: number,
+    y: number,
+    theme: VfxTheme,
+    primaryHex: number,
+    accentHex: number
+  ): void {
+    const slot = this.acquireParticle();
+    if (!slot) return;
+    const mat = slot.mesh.material as THREE.MeshBasicMaterial;
+    mat.color.setHex(Math.random() > 0.4 ? primaryHex : accentHex);
+    mat.opacity = 0.8;
+
+    slot.mesh.position.set(x + (Math.random() - 0.5) * 0.18, y + (Math.random() - 0.5) * 0.18, 3.15);
+    slot.mesh.visible = true;
+    slot.active = true;
+    slot.vx = (Math.random() - 0.5) * 1.4;
+    slot.vy = theme === 'crimson_fire' || theme === 'solar_gold' ? 1.8 : (Math.random() - 0.5) * 1.4;
+    slot.gravity = theme === 'petal_sakura' ? 1.5 : 0;
+    slot.maxLife = 0.24;
+    slot.life = 0.24;
+    slot.scaleStart = 0.95;
+    slot.scaleEnd = 0.08;
+  }
+
+  public spawnAuraTick(
+    x: number,
+    y: number,
+    theme: VfxTheme,
+    primaryHex: number,
+    accentHex: number,
+    isTransformed: boolean
+  ): void {
+    const count = isTransformed ? 4 : 2;
+    for (let i = 0; i < count; i++) {
+      const slot = this.acquireParticle();
+      if (!slot) break;
+      const mat = slot.mesh.material as THREE.MeshBasicMaterial;
+      mat.color.setHex(i % 2 === 0 ? primaryHex : accentHex);
+      mat.opacity = 0.85;
+
+      slot.mesh.position.set(x + (Math.random() - 0.5) * 0.9, y + Math.random() * 1.1, 2.6);
+      slot.mesh.visible = true;
+      slot.active = true;
+      slot.vx = (Math.random() - 0.5) * 1.2;
+      slot.vy = theme === 'shadow_void' || theme === 'cursed_black' ? 2.2 : 3.4;
+      slot.gravity = -1.2;
+      slot.maxLife = 0.36;
+      slot.life = 0.36;
+      slot.scaleStart = isTransformed ? 1.05 : 0.72;
+      slot.scaleEnd = 0.1;
+    }
+  }
+
+  public spawnVictoryVFX(
+    x: number,
+    y: number,
+    theme: VfxTheme,
+    primaryHex: number,
+    accentHex: number
+  ): void {
+    this.spawnShockwave(x, y + 0.9, primaryHex, 3.6);
+    this.spawnThemedBurst(x, y + 1.0, theme, primaryHex, accentHex, 1.45);
   }
 
   public triggerImpact(shake = 0.18, flash = 0.18, zoom = 0.04): void {

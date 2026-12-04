@@ -1,11 +1,14 @@
 import { SpritesheetBank } from '../animations/spritesheetGenerator';
 import { AudioEngine } from '../audio/AudioEngine';
+import { FIGHTER_BY_ID } from '../characters/fighter-roster';
+import { UNIVERSE_GROUPS, mapUniverseToGroup } from '../characters/registry';
 import { FIGHTERS, characterRegistry, getFighterById } from '../characters/roster';
 import { ControllerStatus, InputManager, MenuNavInput } from '../controls/InputManager';
 import { QualityManager } from '../core/QualityManager';
 import { SaveSystem } from '../core/SaveSystem';
 import {
   AIDifficulty,
+  FighterComboDefinition,
   FighterConfig,
   FighterId,
   FighterRuntimeSnapshot,
@@ -16,8 +19,11 @@ import {
   QualityPreset,
   ScreenId,
   StageId,
+  UniverseGroupId,
 } from '../core/types';
 import { STAGES, getStageById } from '../stages/stages';
+import { OnlineClient } from '../multiplayer/OnlineClient';
+import { RoomState, RoomVisibility } from '../multiplayer/protocol';
 import { GameModesManager } from '../tournament/GameModes';
 
 export interface UIActions {
@@ -73,12 +79,34 @@ export class UIManager {
   private readonly input: InputManager;
   private readonly modes: GameModesManager;
   private readonly quality: QualityManager;
+  private readonly online: OnlineClient;
   private readonly actions: UIActions;
 
   private currentScreen: ScreenId = 'title';
   private pendingMode: GameMode = 'quick';
   private selectedP1: FighterId = 'kaito';
   private selectedP2: FighterId = 'ryuzen';
+  private activeCombatP1Id: FighterId = 'kaito';
+  private activeCombatP2Id: FighterId = 'ryuzen';
+  private activeLocalHeroId: FighterId = 'kaito';
+  private onlineModeActive = false;
+  private pickingOnlineFighter = false;
+  private onlineCodeInput = '';
+  private onlineCreateForm: {
+    roomName: string;
+    stageId: StageId;
+    roundsToWin: number;
+    roundTime: number;
+    visibility: RoomVisibility;
+  } = {
+    roomName: '',
+    stageId: 'ninja_temple',
+    roundsToWin: 2,
+    roundTime: 99,
+    visibility: 'public',
+  };
+  private charUniverseFilter: UniverseGroupId = 'all';
+  private charSelectSlot: 'p1' | 'p2' = 'p1';
   private selectedStage: StageId = 'ninja_temple';
   private paused = false;
   private p1TrailHp = 100;
@@ -130,6 +158,7 @@ export class UIManager {
     touchDeck: HTMLElement;
     joyKnob: HTMLElement;
     pauseBackdrop: HTMLElement;
+    pauseHeroInfo: HTMLElement;
     resultBackdrop: HTMLElement;
     resultTitle: HTMLElement;
     resultSub: HTMLElement;
@@ -145,6 +174,7 @@ export class UIManager {
     input: InputManager,
     modes: GameModesManager,
     quality: QualityManager,
+    online: OnlineClient,
     actions: UIActions
   ) {
     this.root = root;
@@ -154,7 +184,9 @@ export class UIManager {
     this.input = input;
     this.modes = modes;
     this.quality = quality;
+    this.online = online;
     this.actions = actions;
+    this.online.playerName = save.getSettings().onlinePlayerName || 'Shinobi';
 
     this.buildShell();
     this.applyPortraitFrame();
@@ -271,6 +303,7 @@ export class UIManager {
       <div id="screen-tournament" class="screen"></div>
       <div id="screen-story" class="screen"></div>
       <div id="screen-training" class="screen"></div>
+      <div id="screen-online" class="screen"></div>
       <div id="screen-settings" class="screen"></div>
       <div id="screen-credits" class="screen"></div>
       <div id="screen-combat" class="screen combat-screen">
@@ -340,11 +373,17 @@ export class UIManager {
           </div>
 
           <div id="combat-pause-modal" class="combat-modal-backdrop">
-            <div class="combat-modal">
-              <h2>PAUSE</h2>
-              <button id="pause-resume-btn" class="btn btn-primary" type="button">Reprendre</button>
-              <button id="pause-restart-btn" class="btn" type="button">Recommencer le combat</button>
-              <button id="pause-quit-btn" class="btn btn-ghost" type="button">Retour au menu</button>
+            <div class="combat-modal pause-modal">
+              <div class="pause-modal-head">
+                <h2>PAUSE</h2>
+                <span class="pause-modal-sub">Fiche combattant · Attaques & Combinaisons</span>
+              </div>
+              <div id="pause-hero-info" class="pause-scroll"></div>
+              <div class="pause-actions">
+                <button id="pause-resume-btn" class="btn btn-primary" type="button">Reprendre</button>
+                <button id="pause-restart-btn" class="btn" type="button">Recommencer</button>
+                <button id="pause-quit-btn" class="btn btn-ghost" type="button">Menu</button>
+              </div>
             </div>
           </div>
 
@@ -412,6 +451,7 @@ export class UIManager {
       touchDeck: this.root.querySelector('#touch-deck')!,
       joyKnob: this.root.querySelector('#joystick-knob')!,
       pauseBackdrop: this.root.querySelector('#combat-pause-modal')!,
+      pauseHeroInfo: this.root.querySelector('#pause-hero-info')!,
       resultBackdrop: this.root.querySelector('#combat-result-modal')!,
       resultTitle: this.root.querySelector('#result-title')!,
       resultSub: this.root.querySelector('#result-sub')!,
@@ -433,23 +473,40 @@ export class UIManager {
       this.togglePause(false);
     });
     this.root.querySelector('#pause-restart-btn')?.addEventListener('click', () => {
+      if (this.onlineModeActive) return;
       this.togglePause(false);
       this.actions.onRematch();
     });
     this.root.querySelector('#pause-quit-btn')?.addEventListener('click', () => {
       this.togglePause(false);
-      this.actions.onExitCombat();
-      this.showScreen('menu');
+      if (this.onlineModeActive) {
+        this.online.forfeitMatch();
+        this.onlineModeActive = false;
+        this.actions.onExitCombat();
+        this.showScreen('online');
+      } else {
+        this.actions.onExitCombat();
+        this.showScreen('menu');
+      }
     });
 
     this.root.querySelector('#result-rematch-btn')?.addEventListener('click', () => {
       this.hudRefs.resultBackdrop.classList.remove('open');
-      this.actions.onRematch();
+      if (this.onlineModeActive) {
+        this.online.requestRematch();
+        this.onlineModeActive = false;
+        this.actions.onExitCombat();
+        this.showScreen('online');
+      } else {
+        this.actions.onRematch();
+      }
     });
     this.root.querySelector('#result-menu-btn')?.addEventListener('click', () => {
       this.hudRefs.resultBackdrop.classList.remove('open');
+      const wasOnline = this.onlineModeActive;
+      this.onlineModeActive = false;
       this.actions.onExitCombat();
-      this.showScreen('menu');
+      this.showScreen(wasOnline ? 'online' : 'menu');
     });
 
     // Training toolbar bindings
@@ -546,6 +603,11 @@ export class UIManager {
     const target = this.root.querySelector(`#screen-${id}`);
     target?.classList.add('active');
 
+    if (id === 'online') {
+      this.online.connect();
+      this.online.refreshRooms();
+    }
+
     if (id !== 'combat') {
       this.audio.playMusic('menu');
       this.renderCurrentScreen();
@@ -560,6 +622,24 @@ export class UIManager {
 
   public getCurrentScreen(): ScreenId {
     return this.currentScreen;
+  }
+
+  public refreshOnlineScreen(): void {
+    if (this.currentScreen !== 'online') return;
+    const screen = this.root.querySelector('#screen-online');
+    const activeEl = document.activeElement as HTMLElement | null;
+    const isTypingInLobby =
+      !this.online.currentRoom &&
+      activeEl instanceof HTMLInputElement &&
+      activeEl.type === 'text' &&
+      screen?.contains(activeEl);
+
+    if (isTypingInLobby) {
+      this.patchOnlineLobbyDynamicSections();
+      return;
+    }
+    this.renderOnlineScreen();
+    if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
   private renderCurrentScreen(): void {
@@ -584,6 +664,9 @@ export class UIManager {
         break;
       case 'training':
         this.renderTrainingScreen();
+        break;
+      case 'online':
+        this.renderOnlineScreen();
         break;
       case 'settings':
         this.renderSettingsScreen();
@@ -689,6 +772,9 @@ export class UIManager {
           <button id="go-quick" class="btn btn-primary menu-btn" type="button">
             <span>Combat Rapide</span><small>1v1 libre</small>
           </button>
+          <button id="go-online" class="btn menu-btn menu-btn-online" type="button">
+            <span>Multijoueur En Ligne</span><small>1v1 · Créer, Rejoindre, Aléatoire</small>
+          </button>
           <button id="go-tournament" class="btn menu-btn" type="button">
             <span>Mode Tournoi</span><small>${data.unlockedFighters.length}/${totalFighters} combattants</small>
           </button>
@@ -726,7 +812,7 @@ export class UIManager {
             }
           </div>
           <p style="margin:0;color:var(--text-muted);line-height:1.6;font-size:14px">
-            Maîtrisez les enchaînements légers et lourds, déclenchez des parades parfaites en bloquant au bon moment, brisez la garde adverse par projection ou activez votre transformation à 60% d’énergie.
+            Maîtrisez les enchaînements légers et lourds, déclenchez des parades parfaites en bloquant au bon moment, brisez la garde adverse par projection, activez votre transformation à 60% d’énergie ou affrontez un rival en 1v1 en ligne.
           </p>
           <div class="stats-row tabular">
             <div class="stat-cell"><strong>${data.totalWins}</strong><span>Victoires totales</span></div>
@@ -743,27 +829,38 @@ export class UIManager {
     el.querySelector('#go-quick')?.addEventListener('click', () => {
       this.audio.playSfx('ui_select');
       this.pendingMode = 'quick';
+      this.pickingOnlineFighter = false;
       this.showScreen('character_select');
+    });
+    el.querySelector('#go-online')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_select');
+      this.pendingMode = 'online';
+      this.pickingOnlineFighter = false;
+      this.showScreen('online');
     });
     el.querySelector('#go-tournament')?.addEventListener('click', () => {
       this.audio.playSfx('ui_select');
       this.pendingMode = 'tournament';
+      this.pickingOnlineFighter = false;
       this.showScreen('tournament');
     });
     el.querySelector('#go-story')?.addEventListener('click', () => {
       this.audio.playSfx('ui_select');
       this.pendingMode = 'story';
+      this.pickingOnlineFighter = false;
       this.showScreen('story');
     });
     el.querySelector('#go-survival')?.addEventListener('click', () => {
       this.audio.playSfx('ui_select');
       this.pendingMode = 'survival';
+      this.pickingOnlineFighter = false;
       this.modes.resetSurvival();
       this.showScreen('character_select');
     });
     el.querySelector('#go-training')?.addEventListener('click', () => {
       this.audio.playSfx('ui_select');
       this.pendingMode = 'training';
+      this.pickingOnlineFighter = false;
       this.showScreen('training');
     });
     el.querySelector('#menu-fullscreen-btn')?.addEventListener('click', () => {
@@ -778,71 +875,194 @@ export class UIManager {
     if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
+  private formatComboSequence(sequence: string[]): string {
+    const tokenMap: Record<string, string> = {
+      square: '□',
+      triangle: '△',
+      circle: '○',
+      cross: '✕',
+      forward: 'Avant',
+      back: 'Arrière',
+      down: 'Bas',
+    };
+    return sequence
+      .map((step) =>
+        step
+          .split('+')
+          .map((part) => tokenMap[part] ?? part)
+          .join('+')
+      )
+      .join(' → ');
+  }
+
+  private getUniverseLabel(universe?: string): string {
+    const group = mapUniverseToGroup(universe);
+    const found = UNIVERSE_GROUPS.find((g) => g.id === group);
+    if (group !== 'others') return found?.label ?? 'Originaux';
+    if (!universe) return 'Autres Univers';
+    return universe
+      .split('_')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  }
+
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   private renderCharacterSelect(): void {
     const el = this.root.querySelector('#screen-character_select')!;
-    const hero = getFighterById(this.selectedP1);
+    const isOnlinePick = this.pickingOnlineFighter;
+    const isFreeSelect = !isOnlinePick && (this.pendingMode === 'quick' || this.pendingMode === 'training');
+    const allFightersUnlocked = isFreeSelect || isOnlinePick;
+    if (!isFreeSelect) {
+      this.charSelectSlot = 'p1';
+      if (!allFightersUnlocked && !this.save.isFighterUnlocked(this.selectedP1)) {
+        this.selectedP1 = FIGHTERS.find((f) => this.save.isFighterUnlocked(f.id))?.id ?? 'kaito';
+      }
+    }
+
+    const activeFighterId = isFreeSelect && this.charSelectSlot === 'p2' ? this.selectedP2 : this.selectedP1;
+    const hero = getFighterById(activeFighterId);
+    const p1Hero = getFighterById(this.selectedP1);
+    const p2Hero = getFighterById(this.selectedP2);
+    const heroDef = FIGHTER_BY_ID[hero.id];
     const settings = this.save.getSettings();
 
-    const tilesHtml = FIGHTERS.map((f) => {
-      const unlocked = this.save.isFighterUnlocked(f.id);
-      const isSelected = f.id === this.selectedP1;
-      return `
-        <button class="fighter-tile ${isSelected ? 'selected' : ''} ${unlocked ? '' : 'locked'}" data-fid="${f.id}" type="button" ${unlocked ? '' : 'disabled'}>
-          <img src="${this.bank.getPortraitUrl(f)}" alt="${f.name}" />
+    const orderedFighters = [...FIGHTERS].sort((a, b) => {
+      const aAuth = FIGHTER_BY_ID[a.id] ? 0 : 1;
+      const bAuth = FIGHTER_BY_ID[b.id] ? 0 : 1;
+      if (aAuth !== bAuth) return aAuth - bAuth;
+      return a.name.localeCompare(b.name, 'fr');
+    });
+
+    const universeCounts = new Map<UniverseGroupId, number>();
+    for (const g of UNIVERSE_GROUPS) universeCounts.set(g.id, 0);
+    universeCounts.set('all', orderedFighters.length);
+    for (const f of orderedFighters) {
+      const grp = mapUniverseToGroup(f.universe);
+      universeCounts.set(grp, (universeCounts.get(grp) ?? 0) + 1);
+    }
+
+    const filteredFighters =
+      this.charUniverseFilter === 'all'
+        ? orderedFighters
+        : orderedFighters.filter((f) => mapUniverseToGroup(f.universe) === this.charUniverseFilter);
+
+    const tilesHtml = filteredFighters
+      .map((f) => {
+        const unlocked = allFightersUnlocked || this.save.isFighterUnlocked(f.id);
+        const isP1 = f.id === this.selectedP1;
+        const isP2 = isFreeSelect && f.id === this.selectedP2;
+        const slotMark = isP1 && isP2 ? 'J1/J2' : isP1 ? (isOnlinePick ? 'MOI' : 'J1') : isP2 ? 'J2' : '';
+        return `
+        <button class="fighter-tile ${isP1 ? 'selected' : ''} ${isP2 ? 'selected-p2' : ''} ${unlocked ? '' : 'locked'}" data-fid="${f.id}" type="button" ${unlocked ? '' : 'disabled'}>
+          ${slotMark ? `<span class="fighter-slot-tag ${isP2 && !isP1 ? 'is-p2' : ''}">${slotMark}</span>` : ''}
+          <img src="${this.bank.getPortraitUrl(f)}" alt="${f.name}" loading="lazy" />
           <div class="fighter-tile-name">${unlocked ? f.name : 'VERROUILLÉ'}</div>
-          <div class="fighter-tile-sub">${unlocked ? f.title : 'Débloquer en Tournoi'}</div>
+          <div class="fighter-tile-sub">${unlocked ? `${this.getUniverseLabel(f.universe)} · ${f.title}` : 'Débloquer en Tournoi'}</div>
         </button>
       `;
-    }).join('');
-
-    const oppOptions = FIGHTERS.filter((f) => f.id !== this.selectedP1)
-      .map((f) => `<option value="${f.id}" ${f.id === this.selectedP2 ? 'selected' : ''}>${f.name} — ${f.title}</option>`)
+      })
       .join('');
 
+    const oppOptions = orderedFighters
+      .map((f) => `<option value="${f.id}" ${f.id === this.selectedP2 ? 'selected' : ''}>${f.name} — ${this.getUniverseLabel(f.universe)}</option>`)
+      .join('');
+
+    const universeTabsHtml = UNIVERSE_GROUPS.map(
+      (g) =>
+        `<button class="btn universe-tab ${this.charUniverseFilter === g.id ? 'btn-primary' : ''}" data-uni-tab="${g.id}" type="button">${g.label} (${universeCounts.get(g.id) ?? 0})</button>`
+    ).join('');
+
+    const signatureCombos = (hero.commandProfile?.combos ?? []).slice(0, 3);
+    const modeLabel = isOnlinePick
+      ? 'En Ligne 1v1'
+      : this.pendingMode === 'quick'
+      ? 'Combat Rapide'
+      : this.pendingMode === 'training'
+      ? 'Entraînement'
+      : 'Mode Survie';
+
     el.innerHTML = `
-      ${this.topbarHtml(`Sélection du Combattant · ${this.pendingMode.toUpperCase()}`, 'menu')}
+      ${this.topbarHtml(`Hub des Combattants · ${modeLabel}`, isOnlinePick ? 'online' : 'menu')}
+      <div class="hub-toolbar">
+        <div class="universe-tabs" role="tablist" aria-label="Filtrer par univers">${universeTabsHtml}</div>
+        ${
+          isFreeSelect
+            ? `
+          <div class="matchup-strip">
+            <button class="slot-pick-btn ${this.charSelectSlot === 'p1' ? 'active-p1' : ''}" data-slot-pick="p1" type="button">
+              <img src="${this.bank.getPortraitUrl(p1Hero)}" alt="${p1Hero.name}" />
+              <span>J1 · ${p1Hero.name}</span>
+            </button>
+            <span class="matchup-vs">VS</span>
+            <button class="slot-pick-btn ${this.charSelectSlot === 'p2' ? 'active-p2' : ''}" data-slot-pick="p2" type="button">
+              <img src="${this.bank.getPortraitUrl(p2Hero)}" alt="${p2Hero.name}" />
+              <span>J2 · ${p2Hero.name}</span>
+            </button>
+            <button id="char-random-btn" class="btn btn-sm btn-ghost" type="button" title="Tirage aléatoire">Aléatoire</button>
+          </div>`
+            : ''
+        }
+      </div>
       <div class="select-layout">
-        <div class="fighter-list-scroll">
-          <div class="fighter-grid">${tilesHtml}</div>
-          ${
-            this.pendingMode === 'quick' || this.pendingMode === 'training'
-              ? `
-            <div class="panel-card" style="margin-top:16px">
-              <div class="setting-row" style="padding:0;border:0">
-                <label for="opp-select" style="font-weight:600;font-size:14px">Adversaire (IA)</label>
-                <select id="opp-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-                  ${oppOptions}
-                </select>
-              </div>
-              <div class="setting-row" style="padding:0;border:0">
-                <span style="font-weight:600;font-size:14px">Difficulté IA</span>
-                <div style="display:flex;gap:6px">
-                  ${(['easy', 'normal', 'hard'] as AIDifficulty[])
-                    .map(
-                      (d) =>
-                        `<button class="btn btn-sm ${settings.aiDifficulty === d ? 'btn-primary' : ''}" data-diff="${d}" type="button">${
-                          d === 'easy' ? 'Facile' : d === 'normal' ? 'Normal' : 'Difficile'
-                        }</button>`
-                    )
-                    .join('')}
+        <div class="select-left">
+          <div class="fighter-list-scroll">
+            <div class="fighter-grid">${tilesHtml}</div>
+            ${
+              isFreeSelect
+                ? `
+              <div class="panel-card" style="margin-top:12px">
+                <div class="setting-row" style="padding:0;border:0">
+                  <label for="opp-select" style="font-weight:600;font-size:13px">Adversaire (J2 / IA)</label>
+                  <select id="opp-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none;max-width:220px">
+                    ${oppOptions}
+                  </select>
                 </div>
-              </div>
-            </div>`
-              : ''
-          }
+                <div class="setting-row" style="padding:0;border:0">
+                  <span style="font-weight:600;font-size:13px">Difficulté IA</span>
+                  <div style="display:flex;gap:6px">
+                    ${(['easy', 'normal', 'hard'] as AIDifficulty[])
+                      .map(
+                        (d) =>
+                          `<button class="btn btn-sm ${settings.aiDifficulty === d ? 'btn-primary' : ''}" data-diff="${d}" type="button">${
+                            d === 'easy' ? 'Facile' : d === 'normal' ? 'Normal' : 'Difficile'
+                          }</button>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              </div>`
+                : ''
+            }
+          </div>
         </div>
 
         <aside class="detail-panel">
           <div class="detail-header">
             <img class="detail-portrait" src="${this.bank.getPortraitUrl(hero)}" alt="${hero.name}" />
-            <div>
-              <h2 style="font-size:30px;color:${hero.palette.primary}">${hero.name}</h2>
-              <div style="font-size:13px;color:var(--text-muted)">${hero.title} · ${hero.element}</div>
-              <div style="font-size:12px;color:var(--accent-gold);margin-top:3px">${hero.archetype}</div>
+            <div style="min-width:0">
+              <div style="font-size:11px;color:var(--text-muted)">${isFreeSelect && this.charSelectSlot === 'p2' ? 'Joueur 2 / IA' : 'Joueur 1'} · ${this.getUniverseLabel(hero.universe)}</div>
+              <h2 style="font-size:28px;color:${hero.palette.primary};line-height:1">${hero.name}</h2>
+              <div style="font-size:12px;color:var(--accent-gold);margin-top:2px">${hero.archetype} · ${hero.element}</div>
             </div>
           </div>
-          <p class="detail-bio" style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.5">${hero.shortBio}</p>
-          <div class="stat-bars">
+          <p class="detail-bio" style="margin:0;font-size:12px;color:var(--text-muted);line-height:1.45">${hero.shortBio}</p>
+          ${
+            heroDef
+              ? `<div style="font-size:11.5px;color:var(--text-muted);line-height:1.4">
+                  <strong style="color:var(--text-primary)">Style :</strong> ${heroDef.martialStyle.join(' · ')}
+                  ${heroDef.weapons.primary.length ? ` · <strong style="color:var(--text-primary)">Arme :</strong> ${heroDef.weapons.primary.join(', ')}` : ''}
+                </div>`
+              : ''
+          }
+          <div class="stat-bars tabular">
             ${[
               ['Puissance', hero.powerRating],
               ['Vitesse', hero.speedRating],
@@ -859,30 +1079,75 @@ export class UIManager {
               .join('')}
           </div>
           <div style="font-size:12px;line-height:1.4;border-top:1px solid var(--border-subtle);padding-top:8px">
-            <div><strong style="color:var(--accent-cyan)">Spéciale :</strong> ${hero.specialName}</div>
+            <div><strong style="color:var(--accent-cyan)">Spéciales :</strong> ${(hero.specialNames?.length ? hero.specialNames : [hero.specialName]).join(' · ')}</div>
             <div style="margin-top:3px"><strong style="color:var(--accent-gold)">Ultime :</strong> ${hero.ultimateName}</div>
             ${
               hero.transformation
                 ? `<div style="margin-top:3px"><strong style="color:${hero.transformation.accentColor}">Éveil :</strong> ${hero.transformation.name} (+${Math.round((hero.transformation.damageMult - 1) * 100)}% ATQ)</div>`
                 : ''
             }
+            ${
+              signatureCombos.length
+                ? `<div class="detail-combos">
+                    ${signatureCombos
+                      .map((c) => `<div><span>${c.name}</span><strong>${this.formatComboSequence(c.sequence)}</strong></div>`)
+                      .join('')}
+                  </div>`
+                : ''
+            }
           </div>
-          <button id="char-next-btn" class="btn btn-primary" type="button">
-            ${this.pendingMode === 'survival' ? 'Lancer la Survie' : 'Choisir l’Arène'}
+          <button id="char-next-btn" class="btn btn-primary" type="button" style="flex-shrink:0">
+            ${isOnlinePick ? 'Valider ce Combattant' : this.pendingMode === 'survival' ? 'Lancer la Survie' : 'Choisir l’Arène'}
           </button>
         </aside>
       </div>
-      ${this.controllerHintHtml()}
+      ${this.controllerHintHtml(true)}
     `;
 
     this.wireNavButtons(el);
 
+    el.querySelectorAll<HTMLElement>('[data-uni-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        this.charUniverseFilter = tabBtn.dataset.uniTab as UniverseGroupId;
+        this.audio.playSfx('ui_nav');
+        this.renderCharacterSelect();
+      });
+    });
+
+    el.querySelectorAll<HTMLElement>('[data-slot-pick]').forEach((slotBtn) => {
+      slotBtn.addEventListener('click', () => {
+        this.charSelectSlot = slotBtn.dataset.slotPick as 'p1' | 'p2';
+        this.audio.playSfx('ui_nav');
+        this.renderCharacterSelect();
+      });
+    });
+
+    el.querySelector('#char-random-btn')?.addEventListener('click', () => {
+      const pool = filteredFighters.length ? filteredFighters : orderedFighters;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (!pick) return;
+      if (this.charSelectSlot === 'p2' && isFreeSelect) {
+        this.selectedP2 = pick.id;
+      } else {
+        this.selectedP1 = pick.id;
+        if (this.selectedP2 === pick.id) {
+          this.selectedP2 = orderedFighters.find((f) => f.id !== pick.id)?.id ?? 'ryuzen';
+        }
+      }
+      this.audio.playSfx('ui_select');
+      this.renderCharacterSelect();
+    });
+
     el.querySelectorAll<HTMLElement>('[data-fid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const fid = btn.dataset.fid as FighterId;
-        this.selectedP1 = fid;
-        if (this.selectedP2 === fid) {
-          this.selectedP2 = FIGHTERS.find((f) => f.id !== fid)?.id ?? 'ryuzen';
+        if (isFreeSelect && this.charSelectSlot === 'p2') {
+          this.selectedP2 = fid;
+        } else {
+          this.selectedP1 = fid;
+          if (this.selectedP2 === fid) {
+            this.selectedP2 = FIGHTERS.find((f) => f.id !== fid)?.id ?? 'ryuzen';
+          }
         }
         this.audio.playSfx('ui_select');
         this.renderCharacterSelect();
@@ -891,6 +1156,7 @@ export class UIManager {
 
     el.querySelector('#opp-select')?.addEventListener('change', (e) => {
       this.selectedP2 = (e.target as HTMLSelectElement).value as FighterId;
+      this.renderCharacterSelect();
     });
 
     el.querySelectorAll<HTMLElement>('[data-diff]').forEach((btn) => {
@@ -903,7 +1169,13 @@ export class UIManager {
 
     el.querySelector('#char-next-btn')?.addEventListener('click', () => {
       this.audio.playSfx('ui_confirm');
-      if (this.pendingMode === 'survival') {
+      if (isOnlinePick) {
+        this.pickingOnlineFighter = false;
+        if (this.online.currentRoom) {
+          this.online.updateFighter(this.selectedP1);
+        }
+        this.showScreen('online');
+      } else if (this.pendingMode === 'survival') {
         const next = this.modes.nextSurvivalOpponent(this.selectedP1);
         this.launchCombat(this.selectedP1, next.opponentId, next.stageId, 'survival');
       } else {
@@ -989,22 +1261,24 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml('Tournoi Shinobi', 'menu')}
       <div class="content-wrap">
-        <div class="panel-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-            <div>
-              <h2 style="font-size:30px">ARBRE DU TOURNOI</h2>
-              <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted)">
-                Remportez ${this.modes.tournamentRoster.length} combats pour devenir champion et débloquer de nouveaux combattants.
-              </p>
+        <div class="menu-scroll">
+          <div class="panel-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+              <div>
+                <h2 style="font-size:30px">ARBRE DU TOURNOI</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted)">
+                  Remportez ${this.modes.tournamentRoster.length} combats pour devenir champion et débloquer de nouveaux combattants.
+                </p>
+              </div>
+              <select id="tourn-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+                ${unlocked.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>Héros : ${f.name}</option>`).join('')}
+              </select>
             </div>
-            <select id="tourn-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-              ${unlocked.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>Héros : ${f.name}</option>`).join('')}
-            </select>
-          </div>
-          <div class="bracket-list">${bracketHtml}</div>
-          <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-            <button id="tourn-reset-btn" class="btn btn-sm btn-ghost" type="button">Nouveau Tournoi</button>
-            <button id="tourn-fight-btn" class="btn btn-primary" type="button">Combattre l’Étape ${this.modes.tournamentIndex + 1}</button>
+            <div class="bracket-list">${bracketHtml}</div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+              <button id="tourn-reset-btn" class="btn btn-sm btn-ghost" type="button">Nouveau Tournoi</button>
+              <button id="tourn-fight-btn" class="btn btn-primary" type="button">Combattre l’Étape ${this.modes.tournamentIndex + 1}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1047,26 +1321,28 @@ export class UIManager {
     el.innerHTML = `
       ${this.topbarHtml('Mode Histoire', 'menu')}
       <div class="content-wrap">
-        <div class="panel-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-            <div>
-              <h2 style="font-size:30px;color:${hero.palette.primary}">${hero.name} — ${hero.story.chapterTitle}</h2>
-              <div style="font-size:13px;color:var(--text-muted)">Chapitre ${this.modes.storyChapterIndex + 1} / ${this.modes.storyFighters.length}</div>
+        <div class="menu-scroll">
+          <div class="panel-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+              <div>
+                <h2 style="font-size:30px;color:${hero.palette.primary}">${hero.name} — ${hero.story.chapterTitle}</h2>
+                <div style="font-size:13px;color:var(--text-muted)">Chapitre ${this.modes.storyChapterIndex + 1} / ${this.modes.storyFighters.length}</div>
+              </div>
+              <select id="story-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+                ${unlocked.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>${f.name}</option>`).join('')}
+              </select>
             </div>
-            <select id="story-hero-select" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-              ${unlocked.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>${f.name}</option>`).join('')}
-            </select>
-          </div>
-          <p style="margin:0;color:var(--text-primary);line-height:1.6">${hero.story.intro}</p>
-          <div style="display:flex;gap:16px;align-items:center;background:var(--bg-elevated);padding:14px;border-radius:10px;border:1px solid var(--border-subtle)">
-            <img src="${this.bank.getPortraitUrl(opp)}" alt="${opp.name}" style="width:74px;height:74px;border-radius:8px;object-fit:cover" />
-            <div>
-              <div style="font-weight:700;font-size:16px">Adversaire : ${opp.name} (${opp.title})</div>
-              <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${hero.story.preFightLines.join('<br>')}</div>
+            <p style="margin:0;color:var(--text-primary);line-height:1.6">${hero.story.intro}</p>
+            <div style="display:flex;gap:16px;align-items:center;background:var(--bg-elevated);padding:14px;border-radius:10px;border:1px solid var(--border-subtle)">
+              <img src="${this.bank.getPortraitUrl(opp)}" alt="${opp.name}" style="width:74px;height:74px;border-radius:8px;object-fit:cover" />
+              <div>
+                <div style="font-weight:700;font-size:16px">Adversaire : ${opp.name} (${opp.title})</div>
+                <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${hero.story.preFightLines.join('<br>')}</div>
+              </div>
             </div>
-          </div>
-          <div style="display:flex;justify-content:flex-end">
-            <button id="story-start-btn" class="btn btn-primary" type="button">Lancer le Chapitre</button>
+            <div style="display:flex;justify-content:flex-end">
+              <button id="story-start-btn" class="btn btn-primary" type="button">Lancer le Chapitre</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1088,35 +1364,36 @@ export class UIManager {
 
   private renderTrainingScreen(): void {
     const el = this.root.querySelector('#screen-training')!;
-    const unlocked = FIGHTERS.filter((f) => this.save.isFighterUnlocked(f.id));
     el.innerHTML = `
       ${this.topbarHtml('Mode Entraînement', 'menu')}
       <div class="content-wrap">
-        <div class="panel-card">
-          <h2 style="font-size:30px">DOJO D’ENTRAÎNEMENT</h2>
-          <p style="margin:0;color:var(--text-muted);font-size:14px">
-            Énergie et jauge ultime illimitées, affichage des dégâts en direct et visualisation des hitboxes / hurtboxes.
-          </p>
-          <div class="setting-row">
-            <label for="tr-p1">Votre Combattant</label>
-            <select id="tr-p1" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-              ${unlocked.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>${f.name}</option>`).join('')}
-            </select>
-          </div>
-          <div class="setting-row">
-            <label for="tr-p2">Mannequin</label>
-            <select id="tr-p2" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-              ${FIGHTERS.map((f) => `<option value="${f.id}" ${f.id === this.selectedP2 ? 'selected' : ''}>${f.name}</option>`).join('')}
-            </select>
-          </div>
-          <div class="setting-row">
-            <label for="tr-stage">Arène</label>
-            <select id="tr-stage" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
-              ${STAGES.map((s) => `<option value="${s.id}" ${s.id === this.selectedStage ? 'selected' : ''}>${s.name}</option>`).join('')}
-            </select>
-          </div>
-          <div style="display:flex;justify-content:flex-end">
-            <button id="tr-go-btn" class="btn btn-primary" type="button">Entrer dans le Dojo</button>
+        <div class="menu-scroll">
+          <div class="panel-card">
+            <h2 style="font-size:30px">DOJO D’ENTRAÎNEMENT</h2>
+            <p style="margin:0;color:var(--text-muted);font-size:14px">
+              Énergie et jauge ultime illimitées, affichage des dégâts en direct et visualisation des hitboxes / hurtboxes.
+            </p>
+            <div class="setting-row">
+              <label for="tr-p1">Votre Combattant</label>
+              <select id="tr-p1" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+                ${FIGHTERS.map((f) => `<option value="${f.id}" ${f.id === this.selectedP1 ? 'selected' : ''}>${f.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="tr-p2">Mannequin</label>
+              <select id="tr-p2" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+                ${FIGHTERS.map((f) => `<option value="${f.id}" ${f.id === this.selectedP2 ? 'selected' : ''}>${f.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="tr-stage">Arène</label>
+              <select id="tr-stage" class="btn btn-sm" style="font-family:var(--font-body);text-transform:none">
+                ${STAGES.map((s) => `<option value="${s.id}" ${s.id === this.selectedStage ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display:flex;justify-content:flex-end">
+              <button id="tr-go-btn" class="btn btn-primary" type="button">Entrer dans le Dojo</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1136,6 +1413,488 @@ export class UIManager {
       this.audio.playSfx('ui_confirm');
       this.launchCombat(this.selectedP1, this.selectedP2, this.selectedStage, 'training');
     });
+    if (this.gpNavActive) this.restoreFocusOrFirst();
+  }
+
+  private buildOnlineStatsHtml(): string {
+    const statusLabel =
+      this.online.connectionState === 'connected'
+        ? `En ligne · ${this.online.pingMs > 0 ? `${this.online.pingMs} ms` : 'Prêt'}`
+        : this.online.connectionState === 'connecting'
+        ? 'Connexion au serveur...'
+        : 'Hors ligne';
+    const dotClass =
+      this.online.connectionState === 'connected'
+        ? 'is-connected'
+        : this.online.connectionState === 'connecting'
+        ? 'is-connecting'
+        : 'is-offline';
+
+    return `
+      <div class="online-status-pill">
+        <span class="online-dot ${dotClass}" aria-hidden="true"></span>
+        <strong>${statusLabel}</strong>
+      </div>
+      <div class="online-stats-metrics tabular">
+        <span><strong>${this.online.stats.onlinePlayers}</strong> joueur(s) connecté(s)</span>
+        <span><strong>${this.online.stats.openRooms}</strong> salon(s) ouvert(s)</span>
+        <span><strong>${this.online.queueSize}</strong> en recherche aléatoire</span>
+      </div>
+      ${
+        this.online.connectionState !== 'connected'
+          ? `<button id="online-reconnect-btn" class="btn btn-sm" type="button">Reconnecter</button>`
+          : `<button id="online-refresh-btn" class="btn btn-sm btn-ghost" type="button">Actualiser</button>`
+      }
+    `;
+  }
+
+  private buildOnlineRoomsListHtml(): string {
+    const rooms = this.online.rooms;
+    if (rooms.length === 0) {
+      return `
+        <div class="online-empty-state">
+          <strong>Aucune partie publique disponible pour le moment.</strong>
+          <span>Créez votre propre salon à gauche ou lancez la Sélection Aléatoire 1v1 pour affronter le prochain adversaire.</span>
+        </div>
+      `;
+    }
+
+    return rooms
+      .map((room) => {
+        const hostHero = getFighterById(room.hostFighterId);
+        const stage = getStageById(room.stageId);
+        const isOpen = room.phase === 'waiting' && room.playerCount < 2;
+        const phaseText =
+          room.phase === 'waiting'
+            ? isOpen
+              ? 'OUVERT (1/2)'
+              : 'COMPLET (2/2)'
+            : room.phase === 'countdown'
+            ? 'LANCEMENT'
+            : room.phase === 'fighting'
+            ? 'EN COMBAT'
+            : 'TERMINÉ';
+        const phaseClass = isOpen ? 'badge-open' : 'badge-busy';
+
+        return `
+          <div class="online-room-row">
+            <img class="online-room-avatar" src="${this.bank.getPortraitUrl(hostHero)}" alt="${this.escapeHtml(hostHero.name)}" />
+            <div class="online-room-info">
+              <div class="online-room-title-line">
+                <strong>${this.escapeHtml(room.name)}</strong>
+                <span class="online-badge ${phaseClass}">${phaseText}</span>
+              </div>
+              <div class="online-room-meta">
+                Hôte : ${this.escapeHtml(room.hostName)} (${this.escapeHtml(hostHero.name)})
+                ${room.guestName ? ` vs ${this.escapeHtml(room.guestName)}` : ''}
+                · ${this.escapeHtml(stage.name)} · ${room.roundsToWin} round(s) · ${room.roundTime}s · Code <code>${this.escapeHtml(room.code)}</code>
+              </div>
+            </div>
+            <button class="btn btn-sm ${isOpen ? 'btn-primary' : ''}" data-join-room="${this.escapeHtml(room.id)}" type="button" ${isOpen ? '' : 'disabled'}>
+              ${isOpen ? 'Rejoindre' : 'Occupé'}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  private patchOnlineLobbyDynamicSections(): void {
+    const el = this.root.querySelector('#screen-online');
+    if (!el) return;
+    const statsBar = el.querySelector('#online-stats-bar');
+    if (statsBar) {
+      statsBar.innerHTML = this.buildOnlineStatsHtml();
+      this.wireOnlineStatsButtons(el);
+    }
+    const roomsBody = el.querySelector('#online-rooms-list-body');
+    if (roomsBody) {
+      roomsBody.innerHTML = this.buildOnlineRoomsListHtml();
+      this.wireOnlineRoomJoinButtons(el);
+    }
+  }
+
+  private wireOnlineStatsButtons(el: Element): void {
+    el.querySelector('#online-reconnect-btn')?.addEventListener('click', () => {
+      this.online.connect();
+    });
+    el.querySelector('#online-refresh-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_nav');
+      this.online.refreshRooms();
+    });
+  }
+
+  private wireOnlineRoomJoinButtons(el: Element): void {
+    el.querySelectorAll<HTMLButtonElement>('[data-join-room]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const roomId = btn.dataset.joinRoom;
+        if (!roomId) return;
+        this.audio.playSfx('ui_confirm');
+        this.online.joinRoom({
+          roomId,
+          playerName: this.online.playerName,
+          fighterId: this.selectedP1,
+        });
+      });
+    });
+  }
+
+  private renderOnlineRoomView(el: Element, room: RoomState): void {
+    const mySlot = this.online.yourSlot ?? 0;
+    const myPlayer = room.players[mySlot];
+    const p1 = room.players[0];
+    const p2 = room.players[1];
+    const stage = getStageById(room.stageId);
+    const isHost = mySlot === 0;
+    const bothPresent = Boolean(p1 && p2);
+
+    const renderPlayerCard = (slot: typeof p1, slotIndex: 0 | 1) => {
+      if (!slot) {
+        return `
+          <div class="online-slot-card is-empty">
+            <div class="online-slot-tag">JOUEUR 2 · EN ATTENTE</div>
+            <div class="online-slot-empty-msg">
+              En attente d’un adversaire en ligne.<br />
+              Partagez le code <strong>${this.escapeHtml(room.code)}</strong> ou patientez via la liste publique.
+            </div>
+          </div>
+        `;
+      }
+      const hero = getFighterById(slot.fighterId);
+      const isMe = slotIndex === mySlot;
+      const statusLabel =
+        room.phase === 'finished'
+          ? slot.rematch
+            ? 'REVANCHE DEMANDÉE'
+            : 'EN ATTENTE'
+          : slot.ready
+          ? 'PRÊT'
+          : 'EN PRÉPARATION';
+      const statusClass =
+        (room.phase === 'finished' ? slot.rematch : slot.ready) ? 'is-ready' : 'is-waiting';
+
+      return `
+        <div class="online-slot-card ${isMe ? 'is-me' : ''}">
+          <div class="online-slot-head">
+            <span class="online-slot-tag">${slotIndex === 0 ? 'J1 · HÔTE' : 'J2 · INVITÉ'}${isMe ? ' (VOUS)' : ''}</span>
+            <span class="online-ready-pill ${statusClass}">${statusLabel}</span>
+          </div>
+          <div class="online-slot-fighter">
+            <img src="${this.bank.getPortraitUrl(hero)}" alt="${this.escapeHtml(hero.name)}" />
+            <div>
+              <strong class="online-player-name">${this.escapeHtml(slot.name)}</strong>
+              <div class="online-fighter-name" style="color:${hero.palette.primary}">${this.escapeHtml(hero.name)}</div>
+              <div class="online-fighter-meta">${this.getUniverseLabel(hero.universe)} · ${this.escapeHtml(hero.archetype)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    const stageOptions = STAGES.map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === room.stageId ? 'selected' : ''}>${this.escapeHtml(s.name)}</option>`
+    ).join('');
+
+    const countdownBanner =
+      room.phase === 'countdown'
+        ? `<div class="online-countdown-banner">LES DEUX JOUEURS SONT PRÊTS · COMBAT DANS ${room.countdownSec}...</div>`
+        : '';
+
+    const canChangeReady = room.phase === 'waiting';
+    const isReady = Boolean(myPlayer?.ready);
+
+    el.innerHTML = `
+      <header class="topbar">
+        <div class="brand-mark"><span>ANIME</span> CLASH</div>
+        <div class="topbar-meta">Salon 1v1 · ${this.escapeHtml(room.name)}</div>
+        <button id="online-back-btn" class="btn btn-sm" type="button">Quitter le salon</button>
+      </header>
+      <div class="content-wrap">
+        <div class="menu-scroll">
+          <div id="online-stats-bar" class="online-stats-bar">${this.buildOnlineStatsHtml()}</div>
+          ${countdownBanner}
+          <div class="panel-card online-room-header-card">
+            <div class="online-room-header-row">
+              <div>
+                <h2 style="font-size:26px">${this.escapeHtml(room.name)}</h2>
+                <div class="online-room-meta">
+                  ${room.visibility === 'public' ? 'Salon Public' : 'Salon Privé'} · ${room.roundsToWin} round(s) gagnant(s) · ${room.roundTime}s · Arène : ${this.escapeHtml(stage.name)}
+                </div>
+              </div>
+              <div class="online-code-box">
+                <span>CODE SALON</span>
+                <strong class="tabular">${this.escapeHtml(room.code)}</strong>
+                <button id="online-copy-code-btn" class="btn btn-sm" type="button">Copier</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="online-matchup-grid">
+            ${renderPlayerCard(p1, 0)}
+            <div class="online-vs-badge">VS</div>
+            ${renderPlayerCard(p2, 1)}
+          </div>
+
+          <div class="panel-card online-room-controls">
+            <div class="online-room-control-row">
+              <button id="online-room-fighter-btn" class="btn" type="button" ${room.phase === 'countdown' ? 'disabled' : ''}>
+                Changer de Combattant (${this.escapeHtml(getFighterById(myPlayer?.fighterId ?? this.selectedP1).name)})
+              </button>
+              <div class="online-stage-picker">
+                <label for="online-room-stage">Arène</label>
+                <select id="online-room-stage" class="btn btn-sm" ${isHost && room.phase !== 'countdown' ? '' : 'disabled'}>
+                  ${stageOptions}
+                </select>
+              </div>
+            </div>
+            <div class="online-room-control-row">
+              ${
+                room.phase === 'finished'
+                  ? `<button id="online-rematch-btn" class="btn btn-primary" type="button" ${!bothPresent || myPlayer?.rematch ? 'disabled' : ''}>
+                      ${myPlayer?.rematch ? 'Revanche demandée...' : 'Demander la Revanche'}
+                    </button>`
+                  : `<button id="online-ready-btn" class="btn ${isReady ? 'btn-gold-outline' : 'btn-primary'}" type="button" ${canChangeReady ? '' : 'disabled'}>
+                      ${isReady ? 'Prêt (Cliquer pour annuler)' : 'Prêt au Combat !'}
+                    </button>`
+              }
+              <button id="online-leave-btn" class="btn btn-ghost" type="button">Quitter le Salon</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${this.controllerHintHtml()}
+    `;
+
+    this.wireOnlineStatsButtons(el);
+    const leaveFn = () => {
+      this.audio.playSfx('ui_nav');
+      this.online.leaveRoom();
+    };
+    el.querySelector('#online-back-btn')?.addEventListener('click', leaveFn);
+    el.querySelector('#online-leave-btn')?.addEventListener('click', leaveFn);
+
+    el.querySelector('#online-copy-code-btn')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(room.code).catch(() => {});
+      this.showToast(`Code copié : ${room.code}`);
+    });
+
+    el.querySelector('#online-room-fighter-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_select');
+      this.pickingOnlineFighter = true;
+      this.showScreen('character_select');
+    });
+
+    el.querySelector('#online-room-stage')?.addEventListener('change', (e) => {
+      const sid = (e.target as HTMLSelectElement).value as StageId;
+      this.online.updateStage(sid);
+    });
+
+    el.querySelector('#online-ready-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_confirm');
+      this.online.setReady(!isReady);
+    });
+
+    el.querySelector('#online-rematch-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_confirm');
+      this.online.requestRematch();
+    });
+  }
+
+  private renderOnlineScreen(): void {
+    const el = this.root.querySelector('#screen-online')!;
+    if (this.online.currentRoom) {
+      this.renderOnlineRoomView(el, this.online.currentRoom);
+      if (this.gpNavActive) this.restoreFocusOrFirst();
+      return;
+    }
+
+    const hero = getFighterById(this.selectedP1);
+    const stageOptions = STAGES.map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === this.onlineCreateForm.stageId ? 'selected' : ''}>${this.escapeHtml(s.name)}</option>`
+    ).join('');
+
+    el.innerHTML = `
+      ${this.topbarHtml('Multijoueur 1v1 En Ligne', 'menu')}
+      <div class="content-wrap">
+        <div class="menu-scroll">
+          <div id="online-stats-bar" class="online-stats-bar">${this.buildOnlineStatsHtml()}</div>
+
+          <div class="online-lobby-grid">
+            <section class="online-col-actions">
+              <div class="panel-card">
+                <h3 style="font-size:20px">VOTRE PROFIL & COMBATTANT</h3>
+                <div class="online-field">
+                  <label for="online-name-input">Pseudo</label>
+                  <input id="online-name-input" class="online-input" type="text" maxlength="24" value="${this.escapeHtml(this.online.playerName)}" placeholder="Shinobi" />
+                </div>
+                <div class="online-hero-preview">
+                  <img src="${this.bank.getPortraitUrl(hero)}" alt="${this.escapeHtml(hero.name)}" />
+                  <div style="min-width:0;flex:1">
+                    <strong style="color:${hero.palette.primary}">${this.escapeHtml(hero.name)}</strong>
+                    <div class="online-fighter-meta">${this.getUniverseLabel(hero.universe)} · ${this.escapeHtml(hero.archetype)}</div>
+                  </div>
+                  <button id="online-pick-fighter-btn" class="btn btn-sm" type="button">Changer</button>
+                </div>
+              </div>
+
+              <div class="panel-card online-random-card">
+                <h3 style="font-size:20px">SÉLECTION ALÉATOIRE 1V1</h3>
+                <p style="margin:0;font-size:12.5px;color:var(--text-muted);line-height:1.45">
+                  Trouve instantanément un adversaire en ligne (file rapide ou salon public disponible) sur une arène aléatoire.
+                </p>
+                ${
+                  this.online.matchmakingSearching
+                    ? `<div class="online-searching-box">
+                        <span>${this.escapeHtml(this.online.matchmakingMessage || 'Recherche d’un adversaire en cours...')}</span>
+                        <button id="online-cancel-random-btn" class="btn btn-sm" type="button">Annuler</button>
+                      </div>`
+                    : `<button id="online-random-btn" class="btn btn-primary" type="button">Trouver un Adversaire Aléatoire</button>`
+                }
+              </div>
+
+              <div class="panel-card">
+                <h3 style="font-size:20px">LANCER UNE PARTIE (CRÉER UN SALON)</h3>
+                <div class="online-field">
+                  <label for="online-room-name">Nom du salon</label>
+                  <input id="online-room-name" class="online-input" type="text" maxlength="36" value="${this.escapeHtml(this.onlineCreateForm.roomName)}" placeholder="Arène de ${this.escapeHtml(this.online.playerName)}" />
+                </div>
+                <div class="online-form-row">
+                  <div class="online-field">
+                    <label for="online-stage-select">Arène</label>
+                    <select id="online-stage-select" class="btn btn-sm online-select">${stageOptions}</select>
+                  </div>
+                  <div class="online-field">
+                    <label for="online-vis-select">Visibilité</label>
+                    <select id="online-vis-select" class="btn btn-sm online-select">
+                      <option value="public" ${this.onlineCreateForm.visibility === 'public' ? 'selected' : ''}>Publique (Liste)</option>
+                      <option value="private" ${this.onlineCreateForm.visibility === 'private' ? 'selected' : ''}>Privée (Code)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="online-form-row">
+                  <div class="online-field">
+                    <label for="online-rounds-select">Rounds</label>
+                    <select id="online-rounds-select" class="btn btn-sm online-select">
+                      ${[1, 2, 3].map((r) => `<option value="${r}" ${r === this.onlineCreateForm.roundsToWin ? 'selected' : ''}>${r} round(s)</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="online-field">
+                    <label for="online-time-select">Temps</label>
+                    <select id="online-time-select" class="btn btn-sm online-select">
+                      ${[60, 99, 120].map((t) => `<option value="${t}" ${t === this.onlineCreateForm.roundTime ? 'selected' : ''}>${t} sec</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <button id="online-create-btn" class="btn btn-primary" type="button">Créer et Ouvrir le Salon</button>
+              </div>
+            </section>
+
+            <section class="online-col-rooms">
+              <div class="panel-card">
+                <h3 style="font-size:20px">REJOINDRE PAR CODE</h3>
+                <div class="online-code-join-row">
+                  <input id="online-code-input" class="online-input online-code-input" type="text" maxlength="6" value="${this.escapeHtml(this.onlineCodeInput)}" placeholder="EX: K7M2P9" />
+                  <button id="online-join-code-btn" class="btn btn-sm btn-primary" type="button">Rejoindre</button>
+                </div>
+              </div>
+
+              <div class="panel-card online-rooms-panel">
+                <div class="online-rooms-head">
+                  <h3 style="font-size:20px">PARTIES DISPONIBLES</h3>
+                  <span style="font-size:12px;color:var(--text-muted)">Mise à jour en direct</span>
+                </div>
+                <div id="online-rooms-list-body" class="online-rooms-list">
+                  ${this.buildOnlineRoomsListHtml()}
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      ${this.controllerHintHtml()}
+    `;
+
+    this.wireNavButtons(el);
+    this.wireOnlineStatsButtons(el);
+    this.wireOnlineRoomJoinButtons(el);
+
+    const nameInput = el.querySelector<HTMLInputElement>('#online-name-input');
+    nameInput?.addEventListener('input', () => {
+      const clean = nameInput.value.slice(0, 24);
+      this.online.setPlayerName(clean || 'Shinobi');
+      this.save.updateSettings({ onlinePlayerName: clean.trim() || 'Shinobi' });
+    });
+
+    el.querySelector('#online-pick-fighter-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_select');
+      this.pickingOnlineFighter = true;
+      this.showScreen('character_select');
+    });
+
+    el.querySelector('#online-random-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_confirm');
+      const playerName = nameInput?.value.trim() || this.online.playerName || 'Shinobi';
+      this.online.startRandomMatchmaking(playerName, this.selectedP1);
+    });
+
+    el.querySelector('#online-cancel-random-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_nav');
+      this.online.cancelRandomMatchmaking();
+    });
+
+    const roomNameInput = el.querySelector<HTMLInputElement>('#online-room-name');
+    roomNameInput?.addEventListener('input', () => {
+      this.onlineCreateForm.roomName = roomNameInput.value.slice(0, 36);
+    });
+    el.querySelector('#online-stage-select')?.addEventListener('change', (e) => {
+      this.onlineCreateForm.stageId = (e.target as HTMLSelectElement).value as StageId;
+    });
+    el.querySelector('#online-vis-select')?.addEventListener('change', (e) => {
+      this.onlineCreateForm.visibility = (e.target as HTMLSelectElement).value as RoomVisibility;
+    });
+    el.querySelector('#online-rounds-select')?.addEventListener('change', (e) => {
+      this.onlineCreateForm.roundsToWin = Number((e.target as HTMLSelectElement).value) || 2;
+    });
+    el.querySelector('#online-time-select')?.addEventListener('change', (e) => {
+      this.onlineCreateForm.roundTime = Number((e.target as HTMLSelectElement).value) || 99;
+    });
+
+    el.querySelector('#online-create-btn')?.addEventListener('click', () => {
+      this.audio.playSfx('ui_confirm');
+      const playerName = nameInput?.value.trim() || this.online.playerName || 'Shinobi';
+      this.online.createRoom({
+        roomName: this.onlineCreateForm.roomName.trim() || undefined,
+        playerName,
+        fighterId: this.selectedP1,
+        stageId: this.onlineCreateForm.stageId,
+        roundsToWin: this.onlineCreateForm.roundsToWin,
+        roundTime: this.onlineCreateForm.roundTime,
+        visibility: this.onlineCreateForm.visibility,
+      });
+    });
+
+    const codeInput = el.querySelector<HTMLInputElement>('#online-code-input');
+    codeInput?.addEventListener('input', () => {
+      this.onlineCodeInput = codeInput.value.toUpperCase().slice(0, 6);
+      codeInput.value = this.onlineCodeInput;
+    });
+    el.querySelector('#online-join-code-btn')?.addEventListener('click', () => {
+      const code = (codeInput?.value ?? this.onlineCodeInput).trim().toUpperCase();
+      if (!code) {
+        this.showToast('Saisissez un code de salon');
+        return;
+      }
+      this.audio.playSfx('ui_confirm');
+      const playerName = nameInput?.value.trim() || this.online.playerName || 'Shinobi';
+      this.online.joinRoom({
+        code,
+        playerName,
+        fighterId: this.selectedP1,
+      });
+    });
+
     if (this.gpNavActive) this.restoreFocusOrFirst();
   }
 
@@ -1393,25 +2152,27 @@ export class UIManager {
           <button class="btn settings-tab ${this.creditsTab === 'controls' ? 'btn-primary' : ''}" data-cred-tab="controls" type="button">Commandes</button>
           <button class="btn settings-tab ${this.creditsTab === 'about' ? 'btn-primary' : ''}" data-cred-tab="about" type="button">À propos</button>
         </div>
-        ${
-          this.creditsTab === 'controls'
-            ? `
-          <div class="panel-card">
-            <h3 style="font-size:20px">GUIDE DES COMMANDES</h3>
-            <div style="font-size:12px;color:var(--text-muted);line-height:1.55">
-              <div><strong style="color:var(--text-primary)">Clavier Windows :</strong> A/D (bouger, double-tap sprinter) · W (saut) · S (accroupi) · J (léger) · K (lourd) · U (spéciale 25%) · L (ultime 100%) · I (garde) · E (projection) · Q (transformation 60%).</div>
-              <div style="margin-top:6px"><strong style="color:var(--text-primary)">DualShock / DualSense :</strong> Stick/Croix · ✕ Saut / Valider · □ Léger · △ Lourd · ○ Spéciale / Retour · R2 Ultime · L1 Garde · R1 Projection · L2 Éveil · Options Pause.</div>
-              <div style="margin-top:6px"><strong style="color:var(--text-primary)">Android Paysage :</strong> Joystick gauche (double-flick sprinter) + 8 icônes tactiles dédiées à droite (masquées automatiquement si une manette est connectée).</div>
-            </div>
-          </div>`
-            : `
-          <div class="panel-card">
-            <h2 style="font-size:26px">ANIME CLASH — ÉDITION SHINOBI</h2>
-            <p style="margin:0;color:var(--text-muted);font-size:13px;line-height:1.55">
-              Moteur de combat 2D temps réel sous Three.js WebGL avec spritesheets Chibi dessinées en cel-shading (19 états d’animation par personnage), 6 arènes en parallaxe, synthèse audio ninja Web Audio API et compatibilité Android Paysage, Windows Clavier et Sony DualShock / DualSense.
-            </p>
-          </div>`
-        }
+        <div class="menu-scroll">
+          ${
+            this.creditsTab === 'controls'
+              ? `
+            <div class="panel-card">
+              <h3 style="font-size:20px">GUIDE DES COMMANDES</h3>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.55">
+                <div><strong style="color:var(--text-primary)">Clavier Windows :</strong> A/D (bouger, double-tap sprinter) · W (saut) · S (accroupi) · J (léger □) · K (lourd △) · U (spéciale 25%) · L (ultime 100%) · I (garde ○) · E (projection) · Q (transformation 60%).</div>
+                <div style="margin-top:6px"><strong style="color:var(--text-primary)">DualShock / DualSense :</strong> Stick/Croix · ✕ Saut / Valider · □ Léger · △ Lourd · ○ Garde / Retour · L1 Spéciale · R2 Ultime · R1 Projection · L2 Éveil · Options Pause.</div>
+                <div style="margin-top:6px"><strong style="color:var(--text-primary)">Android Paysage :</strong> Joystick gauche (double-flick sprinter) + boutons tactiles multipoints à droite (masqués automatiquement si une manette est connectée).</div>
+              </div>
+            </div>`
+              : `
+            <div class="panel-card">
+              <h2 style="font-size:26px">ANIME CLASH — ÉDITION SHINOBI</h2>
+              <p style="margin:0;color:var(--text-muted);font-size:13px;line-height:1.55">
+                Moteur de combat 2D temps réel sous Three.js WebGL avec spritesheets Chibi dessinées en cel-shading (23 états d’animation par personnage), 6 arènes en parallaxe, synthèse audio ninja Web Audio API et compatibilité Android Paysage, Windows Clavier et Sony DualShock / DualSense.
+              </p>
+            </div>`
+          }
+        </div>
       </div>
       ${this.controllerHintHtml(true)}
     `;
@@ -1429,12 +2190,24 @@ export class UIManager {
   }
 
   private launchCombat(p1: FighterId, p2: FighterId, stage: StageId, mode: GameMode): void {
+    this.onlineModeActive = false;
+    this.activeCombatP1Id = p1;
+    this.activeCombatP2Id = p2;
+    this.activeLocalHeroId = p1;
     this.paused = false;
     this.p1TrailHp = 100;
     this.p2TrailHp = 100;
     this.hudRefs.pauseBackdrop.classList.remove('open');
     this.hudRefs.resultBackdrop.classList.remove('open');
     this.hudRefs.trainingBar.style.display = mode === 'training' ? 'flex' : 'none';
+    const restartBtn = this.root.querySelector<HTMLElement>('#pause-restart-btn');
+    if (restartBtn) restartBtn.style.display = '';
+    const quitBtn = this.root.querySelector<HTMLElement>('#pause-quit-btn');
+    if (quitBtn) quitBtn.textContent = 'Menu';
+    const resRematchBtn = this.root.querySelector<HTMLElement>('#result-rematch-btn');
+    if (resRematchBtn) resRematchBtn.textContent = 'Rejouer';
+    const resMenuBtn = this.root.querySelector<HTMLElement>('#result-menu-btn');
+    if (resMenuBtn) resMenuBtn.textContent = 'Menu Principal';
     const hbBtn = this.root.querySelector('#tr-hitbox-btn');
     if (hbBtn) hbBtn.textContent = `Hitboxes : ${this.save.getSettings().showHitboxes ? 'On' : 'Off'}`;
 
@@ -1446,6 +2219,37 @@ export class UIManager {
     this.actions.onStartCombat({ p1, p2, stage, mode });
   }
 
+  public enterOnlineCombat(p1: FighterId, p2: FighterId, localSlot: 0 | 1): void {
+    this.onlineModeActive = true;
+    this.activeCombatP1Id = p1;
+    this.activeCombatP2Id = p2;
+    this.activeLocalHeroId = localSlot === 0 ? p1 : p2;
+    this.paused = false;
+    this.p1TrailHp = 100;
+    this.p2TrailHp = 100;
+    this.hudRefs.pauseBackdrop.classList.remove('open');
+    this.hudRefs.resultBackdrop.classList.remove('open');
+    this.hudRefs.trainingBar.style.display = 'none';
+    const restartBtn = this.root.querySelector<HTMLElement>('#pause-restart-btn');
+    if (restartBtn) restartBtn.style.display = 'none';
+    const quitBtn = this.root.querySelector<HTMLElement>('#pause-quit-btn');
+    if (quitBtn) quitBtn.textContent = 'Abandonner';
+    const resRematchBtn = this.root.querySelector<HTMLElement>('#result-rematch-btn');
+    if (resRematchBtn) resRematchBtn.textContent = 'Revanche';
+    const resMenuBtn = this.root.querySelector<HTMLElement>('#result-menu-btn');
+    if (resMenuBtn) resMenuBtn.textContent = 'Salon En Ligne';
+
+    if (this.quality.isMobileDevice) {
+      this.requestImmersiveLandscape();
+    }
+    this.input.syncGamepadEdgeBaseline();
+    this.showScreen('combat');
+  }
+
+  public isOnlineMode(): boolean {
+    return this.onlineModeActive;
+  }
+
   public isModalOpen(): boolean {
     return (
       this.paused ||
@@ -1454,12 +2258,131 @@ export class UIManager {
     );
   }
 
+  private renderPauseHeroInfo(heroId: FighterId): void {
+    const container = this.hudRefs?.pauseHeroInfo;
+    if (!container) return;
+    const hero = getFighterById(heroId);
+    const opponent = getFighterById(
+      heroId === this.activeCombatP1Id ? this.activeCombatP2Id : this.activeCombatP1Id
+    );
+    const def = FIGHTER_BY_ID[hero.id];
+    const pauseSub = this.hudRefs.pauseBackdrop.querySelector('.pause-modal-sub');
+    if (pauseSub) {
+      pauseSub.textContent = `${hero.name} vs ${opponent.name} · Attaques & Combinaisons`;
+    }
+    const combos: FighterComboDefinition[] = hero.commandProfile?.combos ?? [];
+
+    const lightNames = def
+      ? ['l1', 'l2', 'l3', 'air1']
+          .map((sfx) => def.moves.find((m) => m.id.endsWith(`-${sfx}`))?.name)
+          .filter(Boolean)
+          .join(' · ')
+      : `Attaque rapide · Enchaînement · Attaque aérienne`;
+    const heavyNames = def
+      ? ['h1', 'h2', 'h3', 'run1', 'run2']
+          .map((sfx) => def.moves.find((m) => m.id.endsWith(`-${sfx}`))?.name)
+          .filter(Boolean)
+          .join(' · ')
+      : `Attaque puissante · Projection`;
+    const specialList = def
+      ? ['sp1', 'sp2', 'sp3', 'sp4']
+          .map((sfx) => def.moves.find((m) => m.id.endsWith(`-${sfx}`)))
+          .filter((m): m is NonNullable<typeof m> => Boolean(m))
+          .map((m) => `${m.name} (${m.resourceCost} EN)`)
+      : hero.specialNames?.length
+      ? hero.specialNames
+      : [hero.specialName];
+
+    const comboRowsHtml = combos
+      .map((c) => {
+        const costTag = c.ultCost ? `${c.ultCost}% ULT` : c.energyCost ? `${c.energyCost} EN` : 'Gratuit';
+        return `
+          <div class="pause-combo-row">
+            <div class="pause-combo-name">${c.name} <span class="pause-combo-cost tabular">${costTag}</span></div>
+            <div class="pause-combo-seq">${this.formatComboSequence(c.sequence)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const authoredChainHtml = def
+      ? `
+        <div class="pause-section">
+          <h4>Enchaînements recommandés</h4>
+          <div class="pause-chains">
+            <div><strong>Base :</strong> ${def.beginnerCombos.join(' · ')}</div>
+            <div><strong>Intermédiaire :</strong> ${def.intermediateCombos.join(' · ')}</div>
+            <div><strong>Avancé :</strong> ${def.advancedCombos.join(' · ')}</div>
+            <div><strong>Combo Signature :</strong> ${def.signatureCombo}</div>
+          </div>
+        </div>
+      `
+      : '';
+
+    container.innerHTML = `
+      <div class="pause-hero-card">
+        <img src="${this.bank.getPortraitUrl(hero)}" alt="${hero.name}" class="pause-hero-portrait" />
+        <div class="pause-hero-meta">
+          <div class="pause-hero-title">
+            <strong style="color:${hero.palette.primary}">${hero.name}</strong>
+            <span>${this.getUniverseLabel(hero.universe)} · ${hero.archetype} · ${hero.element}</span>
+          </div>
+          <div class="pause-hero-sub">
+            ${def ? `${def.martialStyle.join(' · ')}${def.weapons.primary.length ? ` · Arme : ${def.weapons.primary.join(', ')}` : ''}` : hero.shortBio}
+          </div>
+          <div class="pause-hero-resource">
+            <strong>${hero.resourceProfile?.name ?? 'Énergie'} :</strong> ${hero.resourceProfile?.mechanic ?? 'Générée en attaque et garde.'}
+          </div>
+        </div>
+      </div>
+
+      <div class="pause-section">
+        <h4>Attaques du héros</h4>
+        <div class="pause-attack-list">
+          <div><strong>Rapides (□ / Aérienne ✕+□) :</strong> ${lightNames}</div>
+          <div><strong>Puissantes (△ / Course) :</strong> ${heavyNames}</div>
+          <div><strong>Spéciales :</strong> ${specialList.join(' · ')}</div>
+          <div><strong>Ultime (100% ULT) :</strong> ${hero.ultimateName} — ${hero.ultimateDesc}</div>
+          ${
+            hero.transformation
+              ? `<div><strong style="color:${hero.transformation.accentColor}">Éveil :</strong> ${hero.transformation.name} (+${Math.round((hero.transformation.damageMult - 1) * 100)}% ATQ · ${hero.transformation.energyCost} EN)</div>`
+              : ''
+          }
+          ${
+            def
+              ? `<div><strong>Défense & Contre :</strong> ${def.defense.guard} · <em>Parade :</em> ${def.defense.parry}</div>`
+              : ''
+          }
+        </div>
+      </div>
+
+      <div class="pause-section">
+        <h4>Combinaisons de touches</h4>
+        <div class="pause-combo-grid">
+          ${comboRowsHtml || '<div class="pause-combo-row">□ → □ → △ · Frappe spéciale · ○ Garde / ✕ Saut</div>'}
+        </div>
+      </div>
+
+      ${authoredChainHtml}
+    `;
+    container.scrollTop = 0;
+  }
+
   public togglePause(force?: boolean): void {
     if (this.currentScreen !== 'combat') return;
     if (this.hudRefs.resultBackdrop.classList.contains('open')) return;
     this.paused = force !== undefined ? force : !this.paused;
+    if (this.paused) {
+      if (this.onlineModeActive) {
+        this.renderPauseHeroInfo(this.activeLocalHeroId);
+      } else {
+        this.renderPauseHeroInfo(this.activeCombatP1Id);
+      }
+    }
     this.hudRefs.pauseBackdrop.classList.toggle('open', this.paused);
-    this.actions.onPauseToggle(this.paused);
+    if (!this.onlineModeActive) {
+      this.actions.onPauseToggle(this.paused);
+    }
     this.input.syncGamepadEdgeBaseline();
     if (this.paused && (this.controllerStatus.connected || this.gpNavActive)) {
       this.ensureInitialGpFocus();
@@ -1470,7 +2393,7 @@ export class UIManager {
 
   private getElementFocusKey(el: HTMLElement): string {
     if (el.id) return `#${el.id}`;
-    const attrs = ['data-set-tab', 'data-cred-tab', 'data-fid', 'data-sid', 'data-diff', 'data-rebind-key', 'data-rebind-gp', 'data-nav'];
+    const attrs = ['data-set-tab', 'data-cred-tab', 'data-uni-tab', 'data-slot-pick', 'data-fid', 'data-sid', 'data-diff', 'data-rebind-key', 'data-rebind-gp', 'data-nav'];
     for (const attr of attrs) {
       const val = el.getAttribute(attr);
       if (val) return `[${attr}="${val}"]`;
@@ -1511,6 +2434,9 @@ export class UIManager {
     this.focusedEl = el;
     if (el) {
       el.classList.add('gp-focus');
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
       const key = this.getElementFocusKey(el);
       if (key) this.lastFocusKey = key;
     }
@@ -1596,7 +2522,20 @@ export class UIManager {
       }
     }
 
-    // Wrap cleanly only inside 1D combat modals (Pause / Result), never cross-axis on grids
+    // Scroll hero attacks/combos card with Up/Down when in the combat pause modal
+    if (!best && this.currentScreen === 'combat' && this.hudRefs.pauseBackdrop.classList.contains('open')) {
+      if (dir === 'up' || dir === 'down') {
+        const delta = dir === 'down' ? 110 : -110;
+        if (typeof this.hudRefs.pauseHeroInfo.scrollBy === 'function') {
+          this.hudRefs.pauseHeroInfo.scrollBy({ top: delta, behavior: 'smooth' });
+        } else {
+          this.hudRefs.pauseHeroInfo.scrollTop += delta;
+        }
+        return;
+      }
+    }
+
+    // Wrap cleanly only inside 1D combat modals (Result), never cross-axis on grids
     if (!best && this.currentScreen === 'combat') {
       const idx = items.indexOf(this.focusedEl);
       if (dir === 'down') {
@@ -1617,8 +2556,20 @@ export class UIManager {
     this.gpNavActive = true;
     this.audio.unlock();
 
-    // Switch Settings or Credits tabs cleanly with L1 / R1
+    // Switch Settings, Credits, or Character Hub universe tabs cleanly with L1 / R1
     if (nav.tabPrev || nav.tabNext) {
+      if (this.currentScreen === 'character_select') {
+        const order = UNIVERSE_GROUPS.map((g) => g.id);
+        const cur = order.indexOf(this.charUniverseFilter);
+        const nextIdx = nav.tabNext
+          ? (cur + 1) % order.length
+          : (cur - 1 + order.length) % order.length;
+        this.charUniverseFilter = order[nextIdx];
+        this.lastFocusKey = `[data-uni-tab="${this.charUniverseFilter}"]`;
+        this.audio.playSfx('ui_nav');
+        this.renderCharacterSelect();
+        return;
+      }
       if (this.currentScreen === 'settings') {
         const order: SettingsTab[] = ['general', 'keyboard', 'gamepad', 'system'];
         const cur = order.indexOf(this.settingsTab);
@@ -1648,7 +2599,9 @@ export class UIManager {
         return;
       }
       const container = this.getActiveNavContainer();
-      const backBtn = container?.querySelector<HTMLElement>('[data-nav]');
+      const backBtn =
+        container?.querySelector<HTMLElement>('[data-nav]') ??
+        container?.querySelector<HTMLElement>('#online-back-btn');
       if (backBtn) {
         backBtn.click();
         return;
@@ -1665,6 +2618,8 @@ export class UIManager {
         '#tourn-fight-btn',
         '#story-start-btn',
         '#tr-go-btn',
+        '#online-ready-btn',
+        '#online-random-btn',
         '#pause-resume-btn',
         '#result-next-btn',
         '#result-rematch-btn',
@@ -1734,6 +2689,8 @@ export class UIManager {
     round: number,
     roundsToWin: number
   ): void {
+    this.activeCombatP1Id = p1.id;
+    this.activeCombatP2Id = p2.id;
     const f1 = getFighterById(p1.id);
     const f2 = getFighterById(p2.id);
 

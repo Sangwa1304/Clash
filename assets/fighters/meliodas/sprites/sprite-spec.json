@@ -1,0 +1,59 @@
+{
+  "id": "meliodas",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f8fafc",
+    "secondary": "#1e293b",
+    "accent": "#dc2626",
+    "hair": "#facc15",
+    "hairTip": "#fde047",
+    "skin": "#ffd9c2",
+    "skinShadow": "#dfb195",
+    "eye": "#16a34a",
+    "outfitDark": "#0f172a",
+    "weaponGlow": "#a855f7",
+    "hexPrimary": 16317180,
+    "hexAccent": 1976635
+  },
+  "visualProfile": {
+    "bodyBuild": "petite",
+    "outfitStyle": "tavern_vest",
+    "hairVariant": "meliodas_cowlick",
+    "faceMark": "none",
+    "weaponVariant": "lostvayne",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "dragon_sin",
+    "headgear": "none",
+    "vfx": {
+      "theme": "cursed_black",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "cross",
+      "primaryHex": 2505039,
+      "accentHex": 15783328,
+      "trailHex": 9647082
+    },
+    "transformed": {
+      "faceMark": "cursed_tattoos",
+      "eyeColor": "#18181b",
+      "outfitPrimary": "#18181b",
+      "outfitSecondary": "#7e22ce",
+      "auraColorHex": 8266446,
+      "weaponGlow": "#9333ea"
+    }
+  }
+}

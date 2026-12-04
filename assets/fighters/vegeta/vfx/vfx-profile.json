@@ -1,0 +1,22 @@
+{
+  "id": "vegeta",
+  "vfx": {
+    "theme": "ki_flame",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "impact",
+    "primaryHex": 3430857,
+    "accentHex": 15784010,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Super Saiyan Blue",
+    "auraColorHex": 440020,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "impact",
+    "projectileStyle": "energy_orb",
+    "theme": "ki_flame"
+  }
+}

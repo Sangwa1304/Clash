@@ -1,0 +1,17 @@
+{
+  "id": "tatsumaki",
+  "vfx": {
+    "theme": "psychic_prism",
+    "projectileStyle": "spatial_cube",
+    "slashStyle": "arc",
+    "primaryHex": 4372347,
+    "accentHex": 15135721,
+    "trailHex": 4906624
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "spatial_cube",
+    "theme": "psychic_prism"
+  }
+}

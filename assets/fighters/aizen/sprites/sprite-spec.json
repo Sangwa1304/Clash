@@ -1,0 +1,58 @@
+{
+  "id": "aizen",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#f1f5f9",
+    "secondary": "#7e83b7",
+    "accent": "#c084fc",
+    "hair": "#451a03",
+    "hairTip": "#78350f",
+    "skin": "#fce4d4",
+    "skinShadow": "#dfb8a0",
+    "eye": "#78350f",
+    "outfitDark": "#1e1b4b",
+    "weaponGlow": "#a855f7",
+    "hexPrimary": 15857145,
+    "hexAccent": 8291255
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "espada_coat",
+    "hairVariant": "aizen_slick",
+    "faceMark": "none",
+    "weaponVariant": "default",
+    "stanceStyle": "telekinetic",
+    "figurineFinish": "porcelain_gloss",
+    "chestPattern": "core_glow",
+    "headgear": "none",
+    "vfx": {
+      "theme": "shadow_void",
+      "projectileStyle": "spatial_cube",
+      "slashStyle": "arc",
+      "primaryHex": 14209735,
+      "accentHex": 8291255,
+      "trailHex": 11032055
+    },
+    "transformed": {
+      "hairColor": "#cbd5e1",
+      "eyeColor": "#a855f7",
+      "auraColorHex": 12616956,
+      "auraRing": true,
+      "outfitPrimary": "#ffffff"
+    }
+  }
+}

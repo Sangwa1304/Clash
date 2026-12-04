@@ -1,0 +1,58 @@
+{
+  "id": "shinra",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#ea580c",
+    "secondary": "#fbbf24",
+    "accent": "#fb7185",
+    "hair": "#dc2626",
+    "hairTip": "#fde047",
+    "skin": "#f6cdb4",
+    "skinShadow": "#d6a488",
+    "eye": "#f59e0b",
+    "outfitDark": "#271411",
+    "weaponGlow": "#ff5b22",
+    "hexPrimary": 15357964,
+    "hexAccent": 16498468
+  },
+  "visualProfile": {
+    "bodyBuild": "muscular",
+    "outfitStyle": "draconic_vest",
+    "hairVariant": "flame",
+    "faceMark": "eye_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "brawler",
+    "figurineFinish": "satin_action",
+    "chestPattern": "ripped_wrap",
+    "headgear": "none",
+    "vfx": {
+      "theme": "crimson_fire",
+      "projectileStyle": "fireball",
+      "slashStyle": "flame",
+      "primaryHex": 16735010,
+      "accentHex": 16761415,
+      "trailHex": 16347926
+    },
+    "transformed": {
+      "hairColor": "#fde047",
+      "hairTip": "#ff4500",
+      "eyeColor": "#ffffff",
+      "auraColorHex": 16735010,
+      "dragonScales": true
+    }
+  }
+}

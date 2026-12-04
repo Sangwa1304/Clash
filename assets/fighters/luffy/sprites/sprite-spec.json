@@ -1,0 +1,57 @@
+{
+  "id": "luffy",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#dc2626",
+    "secondary": "#facc15",
+    "accent": "#2563eb",
+    "hair": "#09090b",
+    "hairTip": "#1f2937",
+    "skin": "#fcd3b5",
+    "skinShadow": "#d9a484",
+    "eye": "#111827",
+    "outfitDark": "#1e3a8a",
+    "weaponGlow": "#f87171",
+    "hexPrimary": 14427686,
+    "hexAccent": 16436245
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "pirate_vest",
+    "hairVariant": "luffy_messy",
+    "faceMark": "cheek_scar",
+    "weaponVariant": "default",
+    "stanceStyle": "brawler",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "x_scar",
+    "headgear": "straw_hat",
+    "vfx": {
+      "theme": "crimson_fire",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 14235186,
+      "accentHex": 16043848,
+      "trailHex": 16281969
+    },
+    "transformed": {
+      "hakiArms": true,
+      "outfitPrimary": "#991b1b",
+      "auraColorHex": 15680580,
+      "weaponGlow": "#18181b"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "akira",
+  "vfx": {
+    "theme": "ki_flame",
+    "projectileStyle": "energy_orb",
+    "slashStyle": "arc",
+    "primaryHex": 2148840,
+    "accentHex": 15268863,
+    "trailHex": 3718648
+  },
+  "transformation": {
+    "name": "Maître de la Résonance",
+    "auraColorHex": 3718648,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "energy_orb",
+    "theme": "ki_flame"
+  }
+}

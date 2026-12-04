@@ -1,6 +1,7 @@
 export type AnimationState =
   | 'idle'
   | 'walk'
+  | 'walk_back'
   | 'run'
   | 'jump'
   | 'fall'
@@ -8,11 +9,13 @@ export type AnimationState =
   | 'crouch'
   | 'guard'
   | 'light'
+  | 'medium'
   | 'heavy'
   | 'combo'
   | 'special'
   | 'ultimate'
   | 'transform'
+  | 'transform_end'
   | 'hit'
   | 'knockback'
   | 'knockdown'
@@ -20,7 +23,7 @@ export type AnimationState =
   | 'victory'
   | 'defeat';
 
-export type GameMode = 'quick' | 'tournament' | 'story' | 'training' | 'survival';
+export type GameMode = 'quick' | 'tournament' | 'story' | 'training' | 'survival' | 'online';
 
 export type AIDifficulty = 'easy' | 'normal' | 'hard';
 
@@ -33,6 +36,7 @@ export type ScreenId =
   | 'tournament'
   | 'story'
   | 'training'
+  | 'online'
   | 'settings'
   | 'credits';
 
@@ -203,7 +207,7 @@ export interface TransformationConfig {
 }
 
 export interface FighterSpriteSource {
-  /** Optional external raster spritesheet URL matching the 8x9 grid layout */
+  /** Optional external raster spritesheet URL matching the 8x11 grid layout */
   sheetUrl?: string;
   /** Optional external portrait URL */
   portraitUrl?: string;
@@ -267,6 +271,223 @@ export interface FighterResourceProfile {
   overheatRelease?: number;
 }
 
+export type StanceStyle =
+  | 'martial'
+  | 'swordsman'
+  | 'iaijutsu'
+  | 'assassin'
+  | 'brawler'
+  | 'odm_aerial'
+  | 'telekinetic'
+  | 'gunslinger'
+  | 'heavy_colossus'
+  | 'mystic_seal';
+
+export type BodyBuild =
+  | 'slim'
+  | 'athletic'
+  | 'muscular'
+  | 'hulking'
+  | 'petite'
+  | 'cyborg'
+  | 'armored';
+
+export type OutfitArchetype =
+  | 'gi_sash'
+  | 'saiyan_armor'
+  | 'shinobi_jacket'
+  | 'uchiha_robe'
+  | 'akatsuki_cloak'
+  | 'pirate_vest'
+  | 'haramaki_kimono'
+  | 'double_suit'
+  | 'hoodie_coat'
+  | 'shihakusho'
+  | 'captain_haori'
+  | 'espada_coat'
+  | 'jujutsu_uniform'
+  | 'cursed_kimono'
+  | 'haori_slayer'
+  | 'demon_kimono'
+  | 'survey_corps'
+  | 'trenchcoat_hunter'
+  | 'hero_jumpsuit'
+  | 'cyborg_armor'
+  | 'martial_tight'
+  | 'esper_dress'
+  | 'draconic_vest'
+  | 'valkyrie_armor'
+  | 'tavern_vest'
+  | 'solar_plate'
+  | 'ninja_vest'
+  | 'mystic_hakama'
+  | 'cyber_suit';
+
+export type FaceMarkType =
+  | 'none'
+  | 'whiskers'
+  | 'cheek_scar'
+  | 'forehead_scar'
+  | 'eye_scar'
+  | 'eyepatch'
+  | 'cursed_tattoos'
+  | 'titan_marks'
+  | 'bamboo_muzzle'
+  | 'swirly_brow'
+  | 'mustache'
+  | 'blindfold'
+  | 'sunglasses'
+  | 'red_glasses'
+  | 'hanafuda'
+  | 'crown_symbol'
+  | 'oni_mask'
+  | 'visor'
+  | 'cheek_paint'
+  | 'ninja_mask'
+  | 'chakra_rods'
+  | 'freckles';
+
+export type HairSilhouette =
+  | HairStyle
+  | 'goku_palm'
+  | 'vegeta_flame'
+  | 'gohan_beast'
+  | 'broly_wild'
+  | 'naruto_spiky'
+  | 'sasuke_duckbutt'
+  | 'madara_mane'
+  | 'itachi_low_tail'
+  | 'luffy_messy'
+  | 'zoro_moss'
+  | 'sanji_swoop'
+  | 'law_cap'
+  | 'ichigo_spiky'
+  | 'aizen_slick'
+  | 'kenpachi_bells'
+  | 'byakuya_kenseikan'
+  | 'gojo_fluff'
+  | 'sukuna_swept'
+  | 'yuji_undercut'
+  | 'megumi_urchin'
+  | 'tanjiro_forehead'
+  | 'nezuko_waves'
+  | 'zenitsu_bob'
+  | 'giyu_tied'
+  | 'eren_tied'
+  | 'mikasa_bob'
+  | 'levi_undercut'
+  | 'alucard_fedora'
+  | 'saitama_bald'
+  | 'genos_cyborg'
+  | 'garou_horns'
+  | 'tatsumaki_curls'
+  | 'natsu_pink'
+  | 'erza_scarlet'
+  | 'meliodas_cowlick'
+  | 'escanor_noble';
+
+export type WeaponVisualVariant =
+  | 'default'
+  | 'santoryu'
+  | 'zangetsu_cleaver'
+  | 'nozarashi_jagged'
+  | 'senbonzakura_blade'
+  | 'gunbai_fan'
+  | 'kikoku_odachi'
+  | 'odm_twin_blades'
+  | 'casull_jackal'
+  | 'rhitta_axe'
+  | 'lostvayne'
+  | 'dragon_claws'
+  | 'nichirin_black'
+  | 'nichirin_lightning'
+  | 'nichirin_blue'
+  | 'prismatic_lance'
+  | 'talisman_fan'
+  | 'kusanagi'
+  | 'cyborg_incinerator'
+  | 'cursed_fists';
+
+export type VfxTheme =
+  | 'ki_flame'
+  | 'lightning'
+  | 'shadow_void'
+  | 'crimson_fire'
+  | 'blade_wind'
+  | 'petal_sakura'
+  | 'water_wave'
+  | 'psychic_prism'
+  | 'earth_impact'
+  | 'solar_gold'
+  | 'blood_crimson'
+  | 'cursed_black';
+
+export type ProjectileVisual =
+  | 'energy_orb'
+  | 'crescent_wave'
+  | 'kunai_shard'
+  | 'fireball'
+  | 'bullet_tracer'
+  | 'petal_storm'
+  | 'spatial_cube';
+
+export type SlashVisualStyle =
+  | 'arc'
+  | 'cross'
+  | 'crescent'
+  | 'water'
+  | 'lightning'
+  | 'flame'
+  | 'petals'
+  | 'impact';
+
+export interface FighterVfxProfile {
+  theme: VfxTheme;
+  projectileStyle: ProjectileVisual;
+  slashStyle: SlashVisualStyle;
+  primaryHex: number;
+  accentHex: number;
+  trailHex: number;
+}
+
+export type FigurineFinish = 'vinyl_matte' | 'satin_action' | 'metallic_armor' | 'porcelain_gloss';
+
+export interface TransformedVisualOverride {
+  hairColor?: string;
+  hairTip?: string;
+  hairVariant?: HairSilhouette;
+  eyeColor?: string;
+  outfitStyle?: OutfitArchetype;
+  outfitPrimary?: string;
+  outfitSecondary?: string;
+  outfitDark?: string;
+  weaponGlow?: string;
+  faceMark?: FaceMarkType;
+  headgear?: FighterVisualProfile['headgear'];
+  figurineFinish?: FigurineFinish;
+  auraColorHex?: number;
+  auraRing?: boolean;
+  hollowMaskHalf?: boolean;
+  chakraCloak?: boolean;
+  hakiArms?: boolean;
+  dragonScales?: boolean;
+}
+
+export interface FighterVisualProfile {
+  bodyBuild: BodyBuild;
+  outfitStyle: OutfitArchetype;
+  hairVariant: HairSilhouette;
+  faceMark: FaceMarkType;
+  weaponVariant: WeaponVisualVariant;
+  stanceStyle: StanceStyle;
+  figurineFinish?: FigurineFinish;
+  eyeStyle?: 'normal' | 'sharingan' | 'rinnegan' | 'six_eyes' | 'demon' | 'cyborg' | 'sage' | 'slit';
+  chestPattern?: 'none' | 'x_scar' | 'undershirt' | 'haori_checker' | 'haori_triangles' | 'haori_half' | 'akatsuki_clouds' | 'wings_crest' | 'dragon_sin' | 'core_glow' | 'ripped_wrap' | 'cursed_marks' | 'uchiha_crest' | 'uzumaki_swirl';
+  headgear?: 'none' | 'leaf_headband' | 'straw_hat' | 'spotted_cap' | 'fedora' | 'blindfold' | 'hairpins' | 'crown_band' | 'oni_horn_mask' | 'tactical_visor' | 'goggles' | 'ronin_hat';
+  vfx: FighterVfxProfile;
+  transformed?: TransformedVisualOverride;
+}
+
 export interface FighterConfig {
   id: FighterId;
   name: string;
@@ -302,6 +523,7 @@ export interface FighterConfig {
   hairStyle: HairStyle;
   accessory: AccessoryType;
   palette: FighterPalette;
+  visualProfile?: FighterVisualProfile;
   spriteSource?: FighterSpriteSource;
   transformation?: TransformationConfig;
   /** Per-fighter command language; generated defaults are normalized by CharacterRegistry. */
@@ -436,6 +658,7 @@ export interface GameSettings {
   vibrationEnabled: boolean;
   roundTime: number;
   roundsToWin: number;
+  onlinePlayerName?: string;
   keyBindings: KeyBindings;
   gamepadBindings: GamepadBindings;
 }

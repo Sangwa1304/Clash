@@ -1,0 +1,22 @@
+{
+  "id": "madara",
+  "vfx": {
+    "theme": "shadow_void",
+    "projectileStyle": "fireball",
+    "slashStyle": "arc",
+    "primaryHex": 4864629,
+    "accentHex": 4352708,
+    "trailHex": 15680580
+  },
+  "transformation": {
+    "name": "Susanoo parfait",
+    "auraColorHex": 3718648,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "arc",
+    "projectileStyle": "fireball",
+    "theme": "shadow_void"
+  }
+}

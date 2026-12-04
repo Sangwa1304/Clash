@@ -1,0 +1,58 @@
+{
+  "id": "sasuke",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#4338ca",
+    "secondary": "#a855f7",
+    "accent": "#38bdf8",
+    "hair": "#09090b",
+    "hairTip": "#1e1b4b",
+    "skin": "#fce5d8",
+    "skinShadow": "#d7b8a8",
+    "eye": "#ef4444",
+    "outfitDark": "#1e1b2e",
+    "weaponGlow": "#60a5fa",
+    "hexPrimary": 4405450,
+    "hexAccent": 11032055
+  },
+  "visualProfile": {
+    "bodyBuild": "slim",
+    "outfitStyle": "uchiha_robe",
+    "hairVariant": "sasuke_duckbutt",
+    "faceMark": "none",
+    "weaponVariant": "kusanagi",
+    "stanceStyle": "iaijutsu",
+    "figurineFinish": "satin_action",
+    "eyeStyle": "sharingan",
+    "chestPattern": "uchiha_crest",
+    "headgear": "none",
+    "vfx": {
+      "theme": "lightning",
+      "projectileStyle": "fireball",
+      "slashStyle": "lightning",
+      "primaryHex": 6834104,
+      "accentHex": 4573160,
+      "trailHex": 3718648
+    },
+    "transformed": {
+      "eyeColor": "#c084fc",
+      "auraColorHex": 8266446,
+      "auraRing": true,
+      "weaponGlow": "#a855f7"
+    }
+  }
+}

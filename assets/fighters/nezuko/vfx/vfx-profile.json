@@ -1,0 +1,22 @@
+{
+  "id": "nezuko",
+  "vfx": {
+    "theme": "blood_crimson",
+    "projectileStyle": "fireball",
+    "slashStyle": "flame",
+    "primaryHex": 14191546,
+    "accentHex": 16007006,
+    "trailHex": 16478597
+  },
+  "transformation": {
+    "name": "Forme démoniaque avancée",
+    "auraColorHex": 16007006,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "flame",
+    "projectileStyle": "fireball",
+    "theme": "blood_crimson"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "eren",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": true,
+  "palette": {
+    "primary": "#57534e",
+    "secondary": "#15803d",
+    "accent": "#10b981",
+    "hair": "#292524",
+    "hairTip": "#1c1917",
+    "skin": "#f5d2ba",
+    "skinShadow": "#cfa284",
+    "eye": "#10b981",
+    "outfitDark": "#1c1917",
+    "weaponGlow": "#34d399",
+    "hexPrimary": 5722958,
+    "hexAccent": 1409085
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "survey_corps",
+    "hairVariant": "eren_tied",
+    "faceMark": "titan_marks",
+    "weaponVariant": "odm_twin_blades",
+    "stanceStyle": "brawler",
+    "figurineFinish": "satin_action",
+    "chestPattern": "wings_crest",
+    "headgear": "none",
+    "vfx": {
+      "theme": "earth_impact",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 5799242,
+      "accentHex": 10307896,
+      "trailHex": 16096779
+    },
+    "transformed": {
+      "hairVariant": "wild",
+      "eyeColor": "#10b981",
+      "faceMark": "titan_marks",
+      "auraColorHex": 15680580,
+      "outfitPrimary": "#7f1d1d",
+      "weaponGlow": "#34d399"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "yuji",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#1e293b",
+    "secondary": "#ef4444",
+    "accent": "#f43f5e",
+    "hair": "#fb7185",
+    "hairTip": "#18181b",
+    "skin": "#ffd6be",
+    "skinShadow": "#ddaa8d",
+    "eye": "#92400e",
+    "outfitDark": "#0f172a",
+    "weaponGlow": "#ef4444",
+    "hexPrimary": 1976635,
+    "hexAccent": 15680580
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "jujutsu_uniform",
+    "hairVariant": "yuji_undercut",
+    "faceMark": "cheek_scar",
+    "weaponVariant": "cursed_fists",
+    "stanceStyle": "brawler",
+    "figurineFinish": "vinyl_matte",
+    "chestPattern": "undershirt",
+    "headgear": "none",
+    "vfx": {
+      "theme": "cursed_black",
+      "projectileStyle": "energy_orb",
+      "slashStyle": "impact",
+      "primaryHex": 14048357,
+      "accentHex": 2503756,
+      "trailHex": 15680580
+    }
+  }
+}

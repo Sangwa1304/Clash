@@ -1,0 +1,22 @@
+{
+  "id": "meliodas",
+  "vfx": {
+    "theme": "cursed_black",
+    "projectileStyle": "crescent_wave",
+    "slashStyle": "cross",
+    "primaryHex": 2505039,
+    "accentHex": 15783328,
+    "trailHex": 9647082
+  },
+  "transformation": {
+    "name": "Assault Mode",
+    "auraColorHex": 8266446,
+    "durationFrames": 600
+  },
+  "pooledResources": {
+    "usesObjectPool": true,
+    "slashStyle": "cross",
+    "projectileStyle": "crescent_wave",
+    "theme": "cursed_black"
+  }
+}

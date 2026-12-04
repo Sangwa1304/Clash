@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SpriteAnimator, SpritesheetBank } from '../animations/spritesheetGenerator';
-import { AudioEngine } from '../audio/AudioEngine';
+import { AudioEngine, SoundEffectId } from '../audio/AudioEngine';
 import { inferWeaponCategory } from '../characters/registry';
 import { ComboSystem } from './ComboSystem';
 import {
@@ -12,8 +12,16 @@ import {
   InputState,
   MoveFrameData,
   MoveKey,
+  ProjectileVisual,
+  VfxTheme,
 } from '../core/types';
 import { VFXSystem } from '../effects/VFXSystem';
+import {
+  MatchStatePayload,
+  NetCombatEvent,
+  NetFighterSnapshot,
+  NetProjectileSnapshot,
+} from '../multiplayer/protocol';
 
 export const GROUND_Y = -2.45;
 export const ARENA_HALF_WIDTH = 9.0;
@@ -36,6 +44,10 @@ interface Projectile {
   blockstun: number;
   life: number;
   colorHex: number;
+  accentHex: number;
+  vfxTheme: VfxTheme;
+  projectileStyle: ProjectileVisual;
+  trailTick: number;
   isUltimate: boolean;
 }
 
@@ -123,9 +135,18 @@ export class CombatEngine {
 
   public actors: [FighterActor, FighterActor] | null = null;
   private projectilePool: Projectile[] = [];
-  private readonly sharedProjGeo = new THREE.CircleGeometry(1, 18);
+  private readonly sharedProjGeos: Record<ProjectileVisual, THREE.BufferGeometry> = {
+    energy_orb: new THREE.CircleGeometry(1, 18),
+    crescent_wave: new THREE.RingGeometry(0.45, 1.0, 18, 1, -1.0, 2.0),
+    kunai_shard: new THREE.PlaneGeometry(1.75, 0.45),
+    fireball: new THREE.CircleGeometry(1.12, 16),
+    bullet_tracer: new THREE.PlaneGeometry(2.1, 0.34),
+    petal_storm: new THREE.CircleGeometry(0.82, 5),
+    spatial_cube: new THREE.PlaneGeometry(1.35, 1.35),
+  };
   private debugGroup = new THREE.Group();
   private showHitboxes = false;
+  private activeCellSize = 192;
 
   private mode: GameMode = 'quick';
   private round = 1;
@@ -143,6 +164,9 @@ export class CombatEngine {
   public phase: 'intro' | 'fight' | 'round_over' | 'match_over' | 'paused' = 'intro';
   private phaseTimer = 0;
   private trainingDummyMode: 'stand' | 'guard' | 'ai' = 'stand';
+  private onlineViewerMode = false;
+  private onlineLocalSlot: 0 | 1 = 0;
+  private onlineMatchEndedEmitted = false;
 
   public cameraX = 0;
   public cameraZoom = 1;
@@ -170,8 +194,8 @@ export class CombatEngine {
   }
 
   private createProjectileSlot(): Projectile {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const mesh = new THREE.Mesh(this.sharedProjGeo, mat);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(this.sharedProjGeos.energy_orb, mat);
     mesh.visible = false;
     mesh.position.z = 3.2;
     this.scene.add(mesh);
@@ -192,6 +216,10 @@ export class CombatEngine {
       blockstun: 10,
       life: 0,
       colorHex: 0xffffff,
+      accentHex: 0xffffff,
+      vfxTheme: 'ki_flame',
+      projectileStyle: 'energy_orb',
+      trailTick: 0,
       isUltimate: false,
     };
     this.projectilePool.push(slot);
@@ -227,7 +255,10 @@ export class CombatEngine {
     this.clearProjectiles();
     this.vfx.clear();
 
+    this.activeCellSize = cellSize;
     this.mode = mode;
+    this.onlineViewerMode = false;
+    this.onlineMatchEndedEmitted = false;
     this.round = 1;
     this.roundsToWin = mode === 'training' ? 99 : roundsToWin;
     this.roundTimeMax = roundTime;
@@ -390,6 +421,10 @@ export class CombatEngine {
     a.comboResetTimer = 0;
     a.dashTimer = 0;
     a.animator.setTransformTint(null);
+    const baseSheet = this.bank.getSpritesheet(a.config, this.activeCellSize, false);
+    if (baseSheet?.texture && typeof baseSheet.texture.clone === 'function' && typeof a.animator.setTexture === 'function') {
+      a.animator.setTexture(baseSheet.texture);
+    }
     a.animator.setState('idle', true);
     a.group.position.set(a.x, a.y, a.index === 0 ? 0.2 : 0.1);
     a.spriteMesh.scale.x = a.facing;
@@ -432,6 +467,10 @@ export class CombatEngine {
 
   public update(rawDt: number, p1Input: InputState, p2Input: InputState): void {
     if (!this.actors || this.phase === 'paused') return;
+    if (this.onlineViewerMode) {
+      this.updateOnlineViewer(rawDt);
+      return;
+    }
 
     const clampedRaw = Math.min(0.05, Math.max(0, rawDt));
     if (this.slowMoTimer > 0) {
@@ -805,11 +844,30 @@ export class CombatEngine {
     if (a.transformed) {
       a.transformFrames--;
       if (a.transformFrames % 24 === 0 && a.config.transformation) {
-        this.vfx.spawnHitSparks(a.x, a.y + 0.9, a.config.transformation.auraColorHex, 3, 2.8);
+        const vpVfx = a.config.visualProfile?.vfx;
+        if (vpVfx) {
+          this.vfx.spawnAuraTick(
+            a.x,
+            a.y + 0.15,
+            vpVfx.theme,
+            a.config.transformation.auraColorHex,
+            vpVfx.accentHex,
+            true
+          );
+        } else {
+          this.vfx.spawnHitSparks(a.x, a.y + 0.9, a.config.transformation.auraColorHex, 3, 2.8);
+        }
       }
       if (a.transformFrames <= 0) {
         a.transformed = false;
         a.animator.setTransformTint(null);
+        const baseSheet = this.bank.getSpritesheet(a.config, this.activeCellSize, false);
+        if (baseSheet?.texture && typeof baseSheet.texture.clone === 'function' && typeof a.animator.setTexture === 'function') {
+          a.animator.setTexture(baseSheet.texture);
+        }
+        if (a.grounded && !a.activeMove && a.stunFrames <= 0) {
+          this.setActorState(a, 'transform_end', true);
+        }
         this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.transformation?.auraColorHex ?? a.config.palette.hexAccent, 2.4);
         this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexAccent, 8, 4.5);
       }
@@ -1063,7 +1121,8 @@ export class CombatEngine {
       const speed = (isRunning ? a.config.runSpeed : a.config.walkSpeed) * speedMult;
       a.vx = moveDir * speed;
       if (a.grounded) {
-        this.setActorState(a, isRunning ? 'run' : 'walk');
+        const isWalkingBack = !isRunning && moveDir * a.facing < 0;
+        this.setActorState(a, isRunning ? 'run' : isWalkingBack ? 'walk_back' : 'walk');
         a.stepTick++;
         if (a.stepTick % (isRunning ? 12 : 18) === 0) {
           this.audio.playSfx('step');
@@ -1071,7 +1130,12 @@ export class CombatEngine {
       }
     } else {
       a.vx *= a.grounded ? 0.65 : 0.92;
-      if (a.grounded && Math.abs(a.vx) < 0.25 && !(a.state === 'transform' && a.stateFrames < 14)) {
+      if (
+        a.grounded &&
+        Math.abs(a.vx) < 0.25 &&
+        !(a.state === 'transform' && a.stateFrames < 14) &&
+        !(a.state === 'transform_end' && a.stateFrames < 10)
+      ) {
         a.vx = 0;
         this.setActorState(a, 'idle');
       }
@@ -1098,10 +1162,18 @@ export class CombatEngine {
     a.transformed = true;
     a.transformFrames = tf.durationFrames;
     a.invulnFrames = 18;
+    const tfSheet = this.bank.getSpritesheet(a.config, this.activeCellSize, true);
+    if (tfSheet?.texture && typeof tfSheet.texture.clone === 'function' && typeof a.animator.setTexture === 'function') {
+      a.animator.setTexture(tfSheet.texture);
+    }
     a.animator.setTransformTint(tf.auraColorHex);
     this.setActorState(a, 'transform', true);
     this.audio.playSfx('transform');
     this.vfx.spawnUltimateBurst(a.x, a.y + 1.0, tf.auraColorHex);
+    if (a.config.visualProfile?.vfx) {
+      const vpVfx = a.config.visualProfile.vfx;
+      this.vfx.spawnThemedBurst(a.x, a.y + 1.0, vpVfx.theme, tf.auraColorHex, vpVfx.accentHex, 1.35);
+    }
     this.announce(tf.name.toUpperCase(), a.config.name, 65);
     return true;
   }
@@ -1148,7 +1220,11 @@ export class CombatEngine {
     a.triggeredHitSlots.clear();
     a.moveConnected = false;
     a.comboBuffer = false;
-    this.setActorState(a, MOVE_TO_ANIM[moveKey], true);
+    const resolvedAnim =
+      moveKey === 'runAttack' && authoredMove && authoredMove === a.config.runAttacks?.[0]
+        ? 'medium'
+        : MOVE_TO_ANIM[moveKey];
+    this.setActorState(a, resolvedAnim, true);
 
     const move = this.getMoveData(a, moveKey);
     if (move.invulnStartup) {
@@ -1192,13 +1268,14 @@ export class CombatEngine {
       a.vx = a.facing * move.lungeX * 14;
     }
 
-    if (moveKey === 'light' || moveKey === 'heavy' || moveKey === 'combo' || moveKey === 'airAttack') {
+    if (moveKey === 'light' || moveKey === 'heavy' || moveKey === 'combo' || moveKey === 'airAttack' || moveKey === 'runAttack' || moveKey === 'groundAttack') {
       this.vfx.spawnSlashArc(
         a.x,
         a.y + move.offsetY,
         a.facing,
         a.config.palette.hexAccent,
-        moveKey === 'heavy' ? 1.45 : 1.05
+        moveKey === 'heavy' ? 1.45 : 1.05,
+        a.config.visualProfile?.vfx.slashStyle ?? 'arc'
       );
     }
 
@@ -1231,12 +1308,21 @@ export class CombatEngine {
           : 'explosion';
       this.audio.playSfx(sfx);
       this.vfx.spawnShockwave(a.x, a.y + 0.9, a.config.palette.hexPrimary, moveKey === 'ultimate' ? 4.8 : 2.8);
-      this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexAccent, 18, 8.5);
+      if (a.config.visualProfile?.vfx) {
+        const vpVfx = a.config.visualProfile.vfx;
+        this.vfx.spawnThemedBurst(a.x, a.y + 1.0, vpVfx.theme, vpVfx.primaryHex, vpVfx.accentHex, moveKey === 'ultimate' ? 1.5 : 1.05);
+      } else {
+        this.vfx.spawnHitSparks(a.x, a.y + 1.0, a.config.palette.hexAccent, 18, 8.5);
+      }
     }
   }
 
   private spawnProjectile(a: FighterActor, move: MoveFrameData, isUltimate: boolean): void {
-    const colorHex = a.config.palette.hexPrimary;
+    const vpVfx = a.config.visualProfile?.vfx;
+    const colorHex = vpVfx?.primaryHex ?? a.config.palette.hexPrimary;
+    const accentHex = vpVfx?.accentHex ?? a.config.palette.hexAccent;
+    const vfxTheme: VfxTheme = vpVfx?.theme ?? 'ki_flame';
+    const projStyle: ProjectileVisual = vpVfx?.projectileStyle ?? 'energy_orb';
     const count = Math.max(1, move.projectileCount ?? 1);
     const spread = move.projectileSpread ?? 0.14;
     const angles =
@@ -1255,8 +1341,10 @@ export class CombatEngine {
       const startX = a.x + a.facing * 0.95;
       const startY = a.y + 1.05;
 
+      slot.mesh.geometry = this.sharedProjGeos[projStyle] ?? this.sharedProjGeos.energy_orb;
       (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
-      slot.mesh.scale.setScalar(radius);
+      slot.mesh.scale.set(a.facing * radius, radius, 1);
+      slot.mesh.rotation.z = ang * a.facing;
       slot.mesh.position.set(startX, startY, 3.2);
       slot.mesh.visible = true;
 
@@ -1275,6 +1363,10 @@ export class CombatEngine {
       slot.blockstun = move.blockstun;
       slot.life = 1.8;
       slot.colorHex = colorHex;
+      slot.accentHex = accentHex;
+      slot.vfxTheme = vfxTheme;
+      slot.projectileStyle = projStyle;
+      slot.trailTick = 0;
       slot.isUltimate = isUltimate;
     }
   }
@@ -1372,7 +1464,11 @@ export class CombatEngine {
       p.x += p.vx * FIXED_STEP;
       p.y += p.vy * FIXED_STEP;
       p.life -= FIXED_STEP;
+      p.trailTick++;
       p.mesh.position.set(p.x, p.y, 3.2);
+      if (p.trailTick % 2 === 0) {
+        this.vfx.spawnProjectileTrail(p.x, p.y, p.vfxTheme, p.colorHex, p.accentHex);
+      }
 
       const defender = actors[p.ownerIdx === 0 ? 1 : 0];
       const attacker = actors[p.ownerIdx];
@@ -1605,6 +1701,10 @@ export class CombatEngine {
     this.slowMoFactor = 0.32;
     this.audio.playSfx('ko');
     this.vfx.spawnUltimateBurst(loser.x, loser.y + 1.1, winner.config.palette.hexPrimary);
+    if (winner.config.visualProfile?.vfx) {
+      const vpVfx = winner.config.visualProfile.vfx;
+      this.vfx.spawnVictoryVFX(winner.x, winner.y, vpVfx.theme, vpVfx.primaryHex, vpVfx.accentHex);
+    }
     this.phase = 'round_over';
     this.phaseTimer = 2.4;
     this.announce('K.O. !', `${winner.config.name} REMPORTE LE ROUND`);
@@ -1627,6 +1727,10 @@ export class CombatEngine {
       winner.roundsWon++;
       this.setActorState(winner, 'victory', true);
       this.setActorState(loser, 'defeat', true);
+      if (winner.config.visualProfile?.vfx) {
+        const vpVfx = winner.config.visualProfile.vfx;
+        this.vfx.spawnVictoryVFX(winner.x, winner.y, vpVfx.theme, vpVfx.primaryHex, vpVfx.accentHex);
+      }
       this.announce('TEMPS ÉCOULÉ', `${winner.config.name} GAGNE`);
       this.events.onRoundEnd(winner.index);
     }
@@ -1661,7 +1765,37 @@ export class CombatEngine {
 
   private syncActorTransforms(a: FighterActor): void {
     a.group.position.set(a.x, a.y, a.index === 0 ? 0.2 : 0.1);
-    a.spriteMesh.scale.x = a.facing;
+
+    let scaleY = 1;
+    let scaleX = 1;
+    let tiltZ = 0;
+
+    if (a.state === 'idle' || a.state === 'victory') {
+      const pulse = Math.sin(a.stateFrames * 0.14);
+      scaleY = 1 + pulse * 0.016;
+      scaleX = 1 - pulse * 0.01;
+    } else if (a.state === 'walk' || a.state === 'walk_back' || a.state === 'run') {
+      const stepFreq = a.state === 'run' ? 0.34 : 0.24;
+      const stepBounce = Math.abs(Math.sin(a.stateFrames * stepFreq));
+      scaleY = 0.985 + stepBounce * 0.032;
+      scaleX = 1.012 - stepBounce * 0.02;
+      tiltZ = THREE.MathUtils.clamp(-a.vx * 0.0085, -0.08, 0.08);
+    } else if (a.state === 'landing') {
+      const decay = Math.max(0, 1 - a.stateFrames / 6);
+      scaleY = 1 - 0.065 * decay;
+      scaleX = 1 + 0.065 * decay;
+    } else if (!a.grounded) {
+      const stretch = THREE.MathUtils.clamp(Math.abs(a.vy) * 0.004, 0, 0.055);
+      scaleY = 1 + stretch;
+      scaleX = 1 - stretch * 0.55;
+      tiltZ = THREE.MathUtils.clamp(-a.vx * 0.006, -0.07, 0.07);
+    } else if (a.state === 'hit' || a.state === 'knockback') {
+      tiltZ = a.facing * (0.045 * Math.sin(a.stateFrames * 0.9));
+    }
+
+    a.spriteMesh.scale.set(a.facing * scaleX, scaleY, 1);
+    a.spriteMesh.rotation.z = tiltZ;
+
     const heightAboveGround = Math.max(0, a.y - GROUND_Y);
     const shadowScale = Math.max(0.45, 1 - heightAboveGround * 0.12);
     a.shadowMesh.position.y = -heightAboveGround + 0.02;
@@ -1752,46 +1886,270 @@ export class CombatEngine {
     }
   }
 
+  private buildRuntimeSnapshot(a: FighterActor): FighterRuntimeSnapshot {
+    let hitbox: HitboxRect | null = null;
+    if (a.activeMove) {
+      const move = this.getMoveData(a, a.activeMove);
+      if (a.stateFrames >= move.startup && a.stateFrames < move.startup + move.active) {
+        hitbox = this.getActiveHitbox(a, move);
+      }
+    }
+    const tfTotal = a.config.transformation?.durationFrames ?? 1;
+    return {
+      id: a.config.id,
+      name: a.config.name,
+      hp: a.hp,
+      maxHp: a.config.maxHp,
+      energy: a.energy,
+      resourceMax: a.config.resourceProfile?.max ?? 100,
+      resourceKind: this.getResourceKind(a) ?? 'resonance',
+      resourceStacks: this.getResourceStacks(a),
+      resourceOverheated:
+        this.getResourceKind(a) === 'heat' &&
+        (a.overheatFrames > 0 || a.energy >= (a.config.resourceProfile?.overheatAt ?? 90)),
+      ult: a.ult,
+      guardGauge: a.guardGauge,
+      guardBroken: a.guardBroken,
+      transformed: a.transformed,
+      transformName: a.transformed ? a.config.transformation?.name : undefined,
+      transformRatio: a.transformed ? Math.max(0, a.transformFrames / tfTotal) : 0,
+      comboCount: a.comboHitsDealt,
+      state: a.state,
+      x: a.x,
+      y: a.y,
+      facing: a.facing,
+      guarding: a.state === 'guard',
+      roundsWon: a.roundsWon,
+      hurtbox: this.getHurtbox(a),
+      hitbox,
+    };
+  }
+
   private emitHud(): void {
     if (!this.actors) return;
-    const toSnap = (a: FighterActor): FighterRuntimeSnapshot => {
-      let hitbox: HitboxRect | null = null;
-      if (a.activeMove) {
-        const move = this.getMoveData(a, a.activeMove);
-        if (a.stateFrames >= move.startup && a.stateFrames < move.startup + move.active) {
-          hitbox = this.getActiveHitbox(a, move);
+    this.events.onHudUpdate(
+      this.buildRuntimeSnapshot(this.actors[0]),
+      this.buildRuntimeSnapshot(this.actors[1]),
+      this.roundTimer,
+      this.round
+    );
+  }
+
+  public startOnlineViewer(
+    p1Config: FighterConfig,
+    p2Config: FighterConfig,
+    cellSize: number,
+    roundsToWin: number,
+    roundTime: number,
+    localSlot: 0 | 1
+  ): void {
+    this.startMatch(p1Config, p2Config, 'online', cellSize, roundsToWin, roundTime);
+    this.onlineViewerMode = true;
+    this.onlineLocalSlot = localSlot;
+    this.onlineMatchEndedEmitted = false;
+  }
+
+  public getOnlineSnapshot(roomId: string, tick: number, events: NetCombatEvent[]): MatchStatePayload | null {
+    if (!this.actors) return null;
+    const toNetFighter = (a: FighterActor): NetFighterSnapshot => ({
+      ...this.buildRuntimeSnapshot(a),
+      vx: Number(a.vx.toFixed(3)),
+      vy: Number(a.vy.toFixed(3)),
+      stateFrames: a.stateFrames,
+      activeMove: a.activeMove,
+      activeSpecialVariant: a.activeSpecialVariant,
+      hitFlash: Number(a.hitFlash.toFixed(2)),
+      crouching: a.crouching,
+    });
+
+    const projectiles: NetProjectileSnapshot[] = [];
+    for (const p of this.projectilePool) {
+      if (!p.active) continue;
+      projectiles.push({
+        x: Number(p.x.toFixed(3)),
+        y: Number(p.y.toFixed(3)),
+        vx: Number(p.vx.toFixed(3)),
+        vy: Number(p.vy.toFixed(3)),
+        radius: p.radius,
+        colorHex: p.colorHex,
+        vfxTheme: p.vfxTheme,
+        projectileStyle: p.projectileStyle,
+        isUltimate: p.isUltimate,
+        ownerIdx: p.ownerIdx,
+      });
+    }
+
+    return {
+      roomId,
+      tick,
+      phase: this.phase,
+      round: this.round,
+      roundTimer: this.roundTimer,
+      roundsToWin: this.roundsToWin,
+      cameraX: Number(this.cameraX.toFixed(3)),
+      cameraZoom: Number(this.cameraZoom.toFixed(3)),
+      fighters: [toNetFighter(this.actors[0]), toNetFighter(this.actors[1])],
+      projectiles,
+      events,
+    };
+  }
+
+  public updateOnlineViewer(rawDt: number): void {
+    if (!this.actors || !this.onlineViewerMode) return;
+    const clampedRaw = Math.min(0.05, Math.max(0, rawDt));
+    const [a1, a2] = this.actors;
+    for (const a of [a1, a2]) {
+      if (this.phase === 'fight') {
+        a.x = THREE.MathUtils.clamp(a.x + a.vx * clampedRaw * 0.45, -ARENA_HALF_WIDTH, ARENA_HALF_WIDTH);
+        a.y = Math.max(GROUND_Y, a.y + a.vy * clampedRaw * 0.45);
+        this.syncActorTransforms(a);
+      }
+      this.syncActorAnimator(a, clampedRaw, false);
+    }
+    const midX = THREE.MathUtils.clamp((a1.x + a2.x) * 0.5, -3.4, 3.4);
+    this.cameraX = THREE.MathUtils.lerp(this.cameraX, midX, 1 - Math.exp(-10 * clampedRaw));
+    const dist = Math.abs(a1.x - a2.x);
+    const targetZoom = THREE.MathUtils.clamp(1.08 - dist * 0.015 + this.vfx.zoomBoost, 0.88, 1.24);
+    this.cameraZoom = THREE.MathUtils.lerp(this.cameraZoom, targetZoom, 1 - Math.exp(-8 * clampedRaw));
+    if (this.showHitboxes) {
+      this.renderDebugBoxes();
+    }
+  }
+
+  public applyOnlineSnapshot(snap: MatchStatePayload): void {
+    if (!this.actors || !this.onlineViewerMode) return;
+    this.phase = snap.phase;
+    this.round = snap.round;
+    this.roundTimer = snap.roundTimer;
+    this.roundsToWin = snap.roundsToWin;
+
+    for (const idx of [0, 1] as const) {
+      const a = this.actors[idx];
+      const f = snap.fighters[idx];
+      const prevState = a.state;
+      const prevMove = a.activeMove;
+      const wasTransformed = a.transformed;
+
+      if (Math.hypot(a.x - f.x, a.y - f.y) > 1.8) {
+        a.x = f.x;
+        a.y = f.y;
+      } else {
+        a.x = THREE.MathUtils.lerp(a.x, f.x, 0.7);
+        a.y = THREE.MathUtils.lerp(a.y, f.y, 0.7);
+      }
+      a.vx = f.vx;
+      a.vy = f.vy;
+      a.facing = f.facing;
+      a.grounded = a.y <= GROUND_Y + 0.04;
+      a.hp = f.hp;
+      a.energy = f.energy;
+      a.resourceStacks = f.resourceStacks;
+      a.overheatFrames = f.resourceOverheated ? 10 : 0;
+      a.ult = f.ult;
+      a.guardGauge = f.guardGauge;
+      a.guardBroken = f.guardBroken;
+      a.roundsWon = f.roundsWon;
+      a.comboHitsDealt = f.comboCount;
+      a.hitFlash = f.hitFlash;
+      a.crouching = f.crouching;
+      a.activeMove = f.activeMove;
+      a.activeSpecialVariant = f.activeSpecialVariant;
+      a.stateFrames = f.stateFrames;
+
+      if (f.transformed !== wasTransformed) {
+        a.transformed = f.transformed;
+        const sheet = this.bank.getSpritesheet(a.config, this.activeCellSize, f.transformed);
+        if (sheet?.texture && typeof sheet.texture.clone === 'function' && typeof a.animator.setTexture === 'function') {
+          a.animator.setTexture(sheet.texture);
+        }
+        if (f.transformed && a.config.transformation) {
+          a.animator.setTransformTint(a.config.transformation.auraColorHex);
+          this.vfx.spawnUltimateBurst(a.x, a.y + 1.0, a.config.transformation.auraColorHex);
+        } else {
+          a.animator.setTransformTint(null);
+          this.vfx.spawnShockwave(a.x, a.y + 1.0, a.config.palette.hexAccent, 2.2);
         }
       }
-      const tfTotal = a.config.transformation?.durationFrames ?? 1;
-      return {
-        id: a.config.id,
-        name: a.config.name,
-        hp: a.hp,
-        maxHp: a.config.maxHp,
-        energy: a.energy,
-        resourceMax: a.config.resourceProfile?.max ?? 100,
-        resourceKind: this.getResourceKind(a) ?? 'resonance',
-        resourceStacks: this.getResourceStacks(a),
-        resourceOverheated: this.getResourceKind(a) === 'heat' && (a.overheatFrames > 0 || a.energy >= (a.config.resourceProfile?.overheatAt ?? 90)),
-        ult: a.ult,
-        guardGauge: a.guardGauge,
-        guardBroken: a.guardBroken,
-        transformed: a.transformed,
-        transformName: a.transformed ? a.config.transformation?.name : undefined,
-        transformRatio: a.transformed ? Math.max(0, a.transformFrames / tfTotal) : 0,
-        comboCount: a.comboHitsDealt,
-        state: a.state,
-        x: a.x,
-        y: a.y,
-        facing: a.facing,
-        guarding: a.state === 'guard',
-        roundsWon: a.roundsWon,
-        hurtbox: this.getHurtbox(a),
-        hitbox,
-      };
-    };
 
-    this.events.onHudUpdate(toSnap(this.actors[0]), toSnap(this.actors[1]), this.roundTimer, this.round);
+      const forceAttackReset = Boolean(f.activeMove && (f.activeMove !== prevMove || f.stateFrames <= 2));
+      if (f.state !== prevState || forceAttackReset) {
+        a.state = f.state;
+        a.animator.setState(f.state, forceAttackReset);
+        if (f.activeMove && forceAttackReset) {
+          const move = this.getMoveData(a, f.activeMove);
+          if (f.activeMove === 'ultimate') {
+            this.vfx.spawnUltimateBurst(a.x, a.y + 1.1, a.config.palette.hexPrimary);
+          } else if (move.isBeam) {
+            this.vfx.spawnBeam(a.x, a.y + move.offsetY, a.facing, move.rangeX, a.config.palette.hexPrimary);
+          } else if (f.activeMove !== 'special') {
+            this.vfx.spawnSlashArc(
+              a.x,
+              a.y + move.offsetY,
+              a.facing,
+              a.config.palette.hexAccent,
+              f.activeMove === 'heavy' ? 1.45 : 1.05,
+              a.config.visualProfile?.vfx.slashStyle ?? 'arc'
+            );
+          }
+        }
+      }
+      this.syncActorTransforms(a);
+    }
+
+    // Sync active projectiles
+    for (let i = 0; i < this.projectilePool.length; i++) {
+      const slot = this.projectilePool[i];
+      if (i < snap.projectiles.length) {
+        const np = snap.projectiles[i];
+        slot.active = true;
+        slot.ownerIdx = np.ownerIdx;
+        slot.x = np.x;
+        slot.y = np.y;
+        slot.vx = np.vx;
+        slot.vy = np.vy;
+        slot.radius = np.radius;
+        slot.colorHex = np.colorHex;
+        slot.vfxTheme = np.vfxTheme;
+        slot.projectileStyle = np.projectileStyle;
+        slot.isUltimate = np.isUltimate;
+        slot.mesh.geometry = this.sharedProjGeos[np.projectileStyle] ?? this.sharedProjGeos.energy_orb;
+        (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(np.colorHex);
+        slot.mesh.scale.set((np.vx >= 0 ? 1 : -1) * np.radius, np.radius, 1);
+        slot.mesh.position.set(np.x, np.y, 3.2);
+        slot.mesh.visible = true;
+        if (snap.tick % 2 === 0) {
+          this.vfx.spawnProjectileTrail(np.x, np.y, np.vfxTheme, np.colorHex, np.colorHex);
+        }
+      } else {
+        slot.active = false;
+        slot.mesh.visible = false;
+      }
+    }
+
+    for (const ev of snap.events) {
+      if (ev.type === 'sfx') {
+        this.audio.playSfx(ev.sfx as SoundEffectId);
+      } else if (ev.type === 'damage') {
+        this.events.onDamageNumber(ev.x, ev.y, ev.amount, ev.label);
+        if (ev.amount > 0) {
+          this.vfx.spawnHitSparks(ev.x, Math.max(GROUND_Y + 0.5, ev.y - 1.15), 0xfacc15, 11, 7);
+          this.vfx.triggerImpact(ev.amount >= 18 ? 0.2 : 0.08, 0.1, 0.04);
+        } else if (ev.label === 'PARADE !') {
+          this.vfx.spawnShockwave(ev.x, Math.max(GROUND_Y + 0.8, ev.y - 1.1), 0xfacc15, 1.8);
+        }
+      } else if (ev.type === 'announcement') {
+        this.events.onAnnouncement(ev.title, ev.sub ?? '');
+      } else if (ev.type === 'rumble' && ev.slot === this.onlineLocalSlot) {
+        this.events.onRumble(ev.intensity, ev.durationMs);
+      } else if (ev.type === 'round_end') {
+        this.events.onRoundEnd(ev.winnerIdx);
+      } else if (ev.type === 'match_end' && !this.onlineMatchEndedEmitted) {
+        this.onlineMatchEndedEmitted = true;
+        this.events.onMatchEnd(ev.winnerIdx, ev.p1Rounds, ev.p2Rounds);
+      }
+    }
+
+    this.emitHud();
   }
 
   private clearProjectiles(): void {
@@ -1821,6 +2179,8 @@ export class CombatEngine {
       (p.mesh.material as THREE.Material).dispose();
     }
     this.projectilePool = [];
-    this.sharedProjGeo.dispose();
+    for (const geo of Object.values(this.sharedProjGeos)) {
+      geo.dispose();
+    }
   }
 }

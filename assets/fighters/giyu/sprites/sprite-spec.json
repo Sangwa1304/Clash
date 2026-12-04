@@ -1,0 +1,51 @@
+{
+  "id": "giyu",
+  "cellSizes": {
+    "low": 128,
+    "medium": 160,
+    "high": 168
+  },
+  "atlasGrid": {
+    "cols": 12,
+    "rows": 12,
+    "totalSlots": 144
+  },
+  "anchorNormalized": [
+    0.5,
+    0.91
+  ],
+  "hasTransformedVariant": false,
+  "palette": {
+    "primary": "#7f1d1d",
+    "secondary": "#15803d",
+    "accent": "#38bdf8",
+    "hair": "#09090b",
+    "hairTip": "#1e293b",
+    "skin": "#fce3d4",
+    "skinShadow": "#d8b49f",
+    "eye": "#1d4ed8",
+    "outfitDark": "#111827",
+    "weaponGlow": "#38bdf8",
+    "hexPrimary": 8330525,
+    "hexAccent": 1409085
+  },
+  "visualProfile": {
+    "bodyBuild": "athletic",
+    "outfitStyle": "haori_slayer",
+    "hairVariant": "giyu_tied",
+    "faceMark": "none",
+    "weaponVariant": "nichirin_blue",
+    "stanceStyle": "swordsman",
+    "figurineFinish": "satin_action",
+    "chestPattern": "haori_half",
+    "headgear": "none",
+    "vfx": {
+      "theme": "water_wave",
+      "projectileStyle": "crescent_wave",
+      "slashStyle": "water",
+      "primaryHex": 3235738,
+      "accentHex": 14280947,
+      "trailHex": 6333946
+    }
+  }
+}
